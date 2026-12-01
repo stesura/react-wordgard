@@ -1,4 +1,4 @@
-## Unreleased
+## 0.4.6 (2026-12-01)
 
 ### Bug fixes
 
