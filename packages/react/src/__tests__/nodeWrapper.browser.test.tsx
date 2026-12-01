@@ -11,7 +11,7 @@ import { Blockquote, HorizontalRule, Paragraph } from "wordgard/types";
 
 import { ReactWordgard } from "../ReactWordgard.js";
 import { DecorationRoot } from "../components/DecorationRoot.js";
-import { NodeRootProps } from "../components/NodeRootProps.js";
+import { NodeRootProps, NodeRootPropsContext } from "../components/NodeRootProps.js";
 import {
   type NodeWrapperComponentProps,
   nodeWrapper,
@@ -338,6 +338,64 @@ describe("Node wrappers", () => {
       expect(quote?.style.marginLeft).toBe("2px");
       expect(wg.contentDOM.querySelector("blockquote")).toBe(quote);
     }
+  });
+
+  // An edit gives the node a new object: a value holding it made React search everything below
+  // the provider for its readers, on every key.
+  it("keep what they give a drawn node across an edit in it, its other readers not drawn again", () => {
+    // Each paragraph by its length: "bc" becomes "bxc", "defgh" stays.
+    const read: number[] = [];
+    const Reads = ({ nodeProps, children }: NodeWrapperComponentProps) => {
+      useContext(NodeRootPropsContext);
+      read.push(nodeProps.node.length);
+      return <>{children}</>;
+    };
+    const Quoted = ({ nodeProps, children }: NodeWrapperComponentProps) => (
+      <NodeRootProps node={nodeProps.node} className="quoted">
+        {children}
+      </NodeRootProps>
+    );
+    const wg = create({
+      doc: "<blockquote><p>bc</p><p>defgh</p></blockquote>",
+      config: [
+        basicSchema(),
+        blockquote(),
+        nodeWrapper(Blockquote, Quoted),
+        nodeWrapper(Paragraph, Reads),
+      ],
+    });
+    const untouched = Math.max(...read);
+    read.length = 0;
+    typeInto(wg, textIn(wg, "blockquote p"), 1, "x");
+    wg.flush();
+    expect(wg.state.doc.toString()).toContain("bxc");
+    expect(read.length).toBeGreaterThan(0);
+    expect(read).not.toContain(untouched);
+    expect(wg.contentDOM.querySelector("blockquote")?.className).toBe("quoted");
+    expect(drawn(wg)).toEqual(fresh(wg));
+  });
+
+  it("change a drawn node's props on an edit, a node of its type in it keeping its own", () => {
+    const Sized = ({ nodeProps: { node }, children }: NodeWrapperComponentProps) => (
+      <NodeRootProps node={node} className={`size-${node.length}`}>
+        {children}
+      </NodeRootProps>
+    );
+    const wg = create({
+      doc: "<blockquote><blockquote><p>bc</p></blockquote></blockquote>",
+      config: [basicSchema(), blockquote(), nodeWrapper(Blockquote, Sized)],
+    });
+    const classes = () =>
+      [...wg.contentDOM.querySelectorAll("blockquote")].map((quote) => quote.className);
+    const [outer, inner] = classes();
+    expect(outer).toMatch(/^size-\d+$/);
+    expect(inner).toMatch(/^size-\d+$/);
+    expect(outer).not.toBe(inner);
+    typeInto(wg, textIn(wg, "blockquote p"), 1, "x");
+    wg.flush();
+    const size = (className: string | undefined) => Number(className?.slice("size-".length));
+    expect(classes().map(size)).toEqual([size(outer) + 1, size(inner) + 1]);
+    expect(drawn(wg)).toEqual(fresh(wg));
   });
 
   it("refuse text", () => {

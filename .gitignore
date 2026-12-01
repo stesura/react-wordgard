@@ -34,7 +34,10 @@ CLAUDE.md
 /docs/porting-gaps-plan.md
 /docs/prosemirror-blogpost-assessment.md
 /docs/wordgard-upstream-bugs.md
+/docs/wordgard-upstream-bugs-closed.md
+/docs/wordgard-audit.md
 /docs/open-points.md
 /docs/per-node-update.md
 *.tgz
 docs/wordgard-upstream-bugs.md
+docs/vue-wordgard-vue-idiom-plan.md

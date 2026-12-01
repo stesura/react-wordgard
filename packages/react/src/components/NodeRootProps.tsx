@@ -26,9 +26,12 @@ export type NodeRootPropsValue = {
   readonly attributes?: Readonly<Record<string, string | number | undefined>>;
 };
 
-type Scoped = { readonly node: Node; readonly props: NodeRootPropsValue };
+// Keyed by the node's type, not the node: an edit gives the node a new object, and a value that
+// changed with it would make React search the whole subtree for consumers on every key (a
+// section's body holds the document). Nodes in the content don't see it (`NodeRootPropsBoundary`).
+type Scoped = { readonly type: Node.Type; readonly props: NodeRootPropsValue };
 
-const NodeRootPropsContext = createContext<Scoped | null>(null);
+export const NodeRootPropsContext = createContext<Scoped | null>(null);
 
 const merge = (outer: NodeRootPropsValue, inner: NodeRootPropsValue): NodeRootPropsValue => ({
   className: [outer.className, inner.className].filter(Boolean).join(" ") || undefined,
@@ -53,17 +56,21 @@ export const NodeRootProps = ({
 }: NodeRootPropsValue & { readonly node: Node; readonly children?: ReactNode }) => {
   const outer = useContext(NodeRootPropsContext);
   const { className, style, attributes } = props;
-  // Only this node's: a node in its content has wrappers of its own, or none.
-  const own = outer?.node == node ? outer.props : null;
+  const { type } = node;
+  const own = outer?.type == type ? outer.props : null;
   const value = useMemo(
     () => ({
-      node,
+      type,
       props: own ? merge(own, { className, style, attributes }) : { className, style, attributes },
     }),
-    [node, own, className, style, attributes]
+    [type, own, className, style, attributes]
   );
   return createElement(NodeRootPropsContext.Provider, { value }, children);
 };
+
+/** Around a wrapped node's content: its wrappers' props reach no node in it. */
+export const NodeRootPropsBoundary = ({ children }: { readonly children: ReactNode }) =>
+  createElement(NodeRootPropsContext.Provider, { value: null }, children);
 
 const rootRef = (ref: ((dom: Element | null) => void) | undefined) => (dom: Element | null) => {
   drawnRoot(dom);
@@ -89,7 +96,7 @@ type DrawnRootProps = {
 /** The element of a node Wordgard draws, with what its wrappers give it (`NodeRootProps`). */
 export const DrawnRoot = ({ node, tagName, attrs, elementRef, children }: DrawnRootProps) => {
   const scoped = useContext(NodeRootPropsContext);
-  const given = scoped?.node == node ? scoped.props : null;
+  const given = scoped?.type == node.type ? scoped.props : null;
   const ref = useMemo(() => rootRef(elementRef), [elementRef]);
   // Wordgard's style is a string, which React can't merge with an object.
   const styled = useStyleObject(!!given?.style);

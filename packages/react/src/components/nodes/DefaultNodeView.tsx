@@ -11,7 +11,7 @@ import React, {
 import { Attributes, Elt, type Node } from "wordgard/doc";
 
 import { NodeWrapperContext } from "../../contexts/NodeWrapperContext.js";
-import { DrawnRoot } from "../NodeRootProps.js";
+import { DrawnRoot, NodeRootPropsBoundary } from "../NodeRootProps.js";
 import type { NodeWrappers } from "../../decorations/ReactNodeWrapper.js";
 import {
   type DecoElt,
@@ -164,8 +164,12 @@ const draw = (
     return isComponentWidget(shape) ? <WidgetView widget={shape} outerRef={widgetRef} /> : null;
   // Keyed, so React keeps the content where a shape moves its hole: the tile
   // build counts on an element React kept keeping its content.
+  const views = node.isPlot && children ? <ChildNodeViews key="content" views={children} /> : null;
+  // Whatever draws the node (Wordgard, a React shape or wrapper), its wrappers' props stay off
+  // the nodes in its content. Wrappers come and go only with a reconfiguration, which draws the
+  // node anew anyway (`wrap`).
   const content =
-    node.isPlot && children ? <ChildNodeViews key="content" views={children} /> : null;
+    views && wrapped ? <NodeRootPropsBoundary key="content">{views}</NodeRootPropsBoundary> : views;
   return renderShape(
     { node, content, selected: isSelected(shape), wrapped },
     shape,

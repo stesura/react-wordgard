@@ -1,3 +1,9 @@
+## Unreleased
+
+### Bug fixes
+
+Typing in a node whose wrapper gives it `NodeRootProps` no longer makes React search everything below that wrapper for the context's readers, on every key: the context's value no longer changes with the node. On a 350-page document wrapped as one section, the search was about a sixth of a key's cost.
+
 ## 0.4.5 (2026-11-23)
 
 No changes of its own: released with the other packages.

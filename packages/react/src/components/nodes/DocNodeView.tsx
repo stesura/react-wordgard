@@ -5,9 +5,15 @@ import React from "react";
 
 import type { ChildView } from "@stesura/wordgard-view";
 import { ChildNodeViews } from "../ChildNodeViews.js";
+import { NodeRootPropsBoundary } from "../NodeRootProps.js";
 
 type Props = {
   views: readonly ChildView[];
 };
 
-export const DocNodeView = ({ views }: Props) => <ChildNodeViews views={views} />;
+// A boundary: an editor drawn inside a node's chrome takes none of that node's wrapper props.
+export const DocNodeView = ({ views }: Props) => (
+  <NodeRootPropsBoundary>
+    <ChildNodeViews views={views} />
+  </NodeRootPropsBoundary>
+);
