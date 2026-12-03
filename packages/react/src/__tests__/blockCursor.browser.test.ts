@@ -1,5 +1,5 @@
-// Typing at a gap cursor should insert a paragraph there. Between editable blocks, Chromium and
-// WebKit don't reliably, on plain Wordgard too (Wordgard issue #108): too unsteady
+// Typing at a gap cursor should insert a paragraph there. Beside an editable block, Chromium and
+// WebKit don't reliably, on plain Wordgard too (Wordgard issue #108, open entry 5): too unsteady
 // for `it.fails`, so asserted in Firefox only. Between uneditable ones, Wordgard 0.7.0's block
 // buffers keep the browsers editing.
 import { Wordgard } from "wordgard/editor";
@@ -15,6 +15,12 @@ const cases = [
     name: "between two code blocks",
     doc: "<p>before</p><pre>one</pre><pre>two</pre><p>after</p>",
     typed: "before|one|h|two|after",
+    everywhere: false,
+  },
+  {
+    name: "between a code block and a figure",
+    doc: `<p>before</p><pre>one</pre><figure><img src="${src}"></figure><p>after</p>`,
+    typed: "before|one|h|after",
     everywhere: false,
   },
   {
