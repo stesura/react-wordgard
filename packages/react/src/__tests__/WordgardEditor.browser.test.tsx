@@ -16,7 +16,7 @@ import { createRoot } from "react-dom/client";
 import { Leaf, Plot } from "wordgard/doc";
 import { Decoration, Widget, Wordgard } from "wordgard/editor";
 import { basicSchema, blockquote, bulletList, image } from "wordgard/schema";
-import { GardState, type Transaction } from "wordgard/state";
+import { GardSelection, GardState, type Transaction } from "wordgard/state";
 import { Image, Paragraph, Strong } from "wordgard/types";
 
 import { WordgardDoc } from "../components/WordgardDoc.js";
@@ -159,6 +159,41 @@ describe("WordgardEditor", () => {
     expect(wg.contentDOM.wgTile).toBeInstanceOf(ReactDocTile);
     expect(wg.dom.parentElement?.className).toBe("host");
     expect(drawing(wg)).toEqual(drawing(plain()));
+  });
+
+  // A menu over the document returns focus to it as the app unmounts both
+  // (Base UI's finalFocus). React empties the content element (a portal) and
+  // runs the cleanups before it removes the element holding the editor, so
+  // the editor is still in the page, its document gone.
+  it.each([
+    [
+      "a node selection",
+      (wg: Wordgard) => {
+        const [first] = wg.state.doc.content;
+        if (!first) throw new Error("Empty document");
+        return GardSelection.node(0, first);
+      },
+    ],
+    ["a text selection", () => GardSelection.range(2, 5)],
+  ])("takes a focus return with %s while the editor unmounts", (_, selection) => {
+    const FocusOnUnmount = () => {
+      const wg = useWordgard();
+      useLayoutEffect(() => () => wg.focus(), [wg]);
+      return null;
+    };
+    const { wg, root } = render(
+      <div>
+        <WordgardEditor doc={doc} config={config}>
+          <Grab />
+          <WordgardDoc className="host" />
+          <FocusOnUnmount />
+        </WordgardEditor>
+      </div>
+    );
+    edit(wg, { selection: selection(wg) });
+    expect(() => flushSync(() => root.unmount())).not.toThrow();
+    const anchor = document.getSelection()?.anchorNode;
+    expect(anchor == null || anchor.isConnected).toBe(true);
   });
 
   it("keeps matching Wordgard through edits", () => {

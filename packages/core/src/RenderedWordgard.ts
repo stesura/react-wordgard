@@ -74,6 +74,18 @@ export class RenderedWordgard
     spec.parent?.appendChild(this.dom);
   }
 
+  // A focus return (a menu's, as the app unmounts it with the editor) can come
+  // after the framework took the document out of the content element but
+  // before it took the editor out of the page: the tiles point at removed
+  // DOM, where Wordgard can't place the selection. Wordgard's own nodes (a
+  // buffer image) stay, so every block is checked, after the shapes that
+  // replaced their root since the last records are rebuilt (taking them does).
+  focus() {
+    this.observer.queue.push(...this.observer.observer.takeRecords());
+    if (this.docTile.children.some((tile) => !this.contentDOM.contains(tile.dom))) return;
+    super.focus();
+  }
+
   // Wordgard's flush runs from an animation frame and from the methods that
   // need an up-to-date DOM; useEditorEffect's effects run after it. A refused
   // update leaves Wordgard's transactions pending with no frame requested for
