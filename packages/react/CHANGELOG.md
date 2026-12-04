@@ -1,3 +1,7 @@
+## 0.4.8 (2026-12-04)
+
+No changes of its own: released with the other packages.
+
 ## 0.4.7 (2026-12-04)
 
 No changes of its own: released with the other packages.
