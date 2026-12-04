@@ -708,6 +708,37 @@ describe("React shapes", () => {
     expect(drawn(wg)).toEqual(fresh(wg));
   });
 
+  // React mounts leading chrome before its first own child, after a native
+  // widget at the content's start (Stesura's linked header widget).
+  it("keeps leading chrome React mounts later before a native widget at the content's start", () => {
+    const wg = create({
+      doc: "<blockquote><p>a</p><p>b</p></blockquote>",
+      config: [
+        basicSchema(),
+        blockquote(),
+        Decoration.Tag.shape(Blockquote, createShape(QuoteView)),
+        Decoration.Tag.widget(Blockquote, "start", NativeMark.of(null)),
+      ],
+    });
+    const quote = () => wg.contentDOM.querySelector("blockquote")?.innerHTML;
+    const lead = '<span class="lead" contenteditable="false">·</span>';
+    const tail = '<span class="tail" contenteditable="false">!</span>';
+    const native = '<span class="native"></span>';
+    expect(quote()).toBe(`${lead}${native}<p>a</p><p>b</p>${tail}`);
+    const toggle = leads.get(wg);
+    if (!toggle) throw new Error("No quote drawn");
+    toggle(false);
+    expect(flushKeeps(wg)).toBe(true);
+    toggle(true);
+    expect(flushKeeps(wg)).toBe(true);
+    expect(quote()).toBe(`${lead}${native}<p>a</p><p>b</p>${tail}`);
+    typeInto(wg, textIn(wg, "blockquote p"), 1, "x");
+    wg.flush();
+    expect(String(wg.state.doc)).toContain("ax");
+    expect(quote()).toBe(`${lead}${native}<p>ax</p><p>b</p>${tail}`);
+    expect(drawn(wg)).toEqual(fresh(wg));
+  });
+
   it("says when the component's root isn't the shape's element", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     create({

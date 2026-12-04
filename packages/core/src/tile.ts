@@ -213,6 +213,14 @@ const childCursor = (dom: Element, words: Words, chrome: ReadonlySet<Node> = noC
       last = node;
       order.push(node);
     },
+    // Takes the chrome before the content first, so widget DOM placed next goes
+    // after it, wherever React put it.
+    lead: (nodes: readonly ChildNode[]) => {
+      for (const node of nodes) {
+        last = node;
+        order.push(node);
+      }
+    },
     next: () => {
       let child = after();
       for (; child && (widgetDOM.has(child) || chrome.has(child)); child = child.nextSibling) {
@@ -1023,14 +1031,19 @@ const reactShapeTile = (
       const children = [...element.childNodes];
       checkAnchors(children, "shape's content element", words);
       const isChrome = (child: ChildNode) => container && !isContentDOM(child);
-      const first = children.findIndex((child) => !isChrome(child));
-      const last = children.findLastIndex((child) => !isChrome(child));
+      // The content's ends are React's nodes: widget DOM there goes where the
+      // cursor puts it, and React mounts new leading chrome after it.
+      const isReact = (child: ChildNode) => !isChrome(child) && !widgetDOM.has(child);
+      const isContent = children.some(isReact) ? isReact : (child: ChildNode) => !isChrome(child);
+      const first = children.findIndex(isContent);
+      const last = children.findLastIndex(isContent);
       if (children.slice(first, last + 1).some(isChrome))
         throw new Error(`A ${words.name} shape's chrome is between its content's nodes`);
-      const before = first < 0 ? children : children.slice(0, first);
-      const after = first < 0 ? [] : children.slice(last + 1);
+      const before = first < 0 ? children : children.slice(0, first).filter(isChrome);
+      const after = first < 0 ? [] : children.slice(last + 1).filter(isChrome);
       for (const child of before) addChrome(tile, child, 0);
       const cursor = childCursor(element, words, new Set([...before, ...after]));
+      cursor.lead(before);
       fill(tile, cursor, widgetPool(moved ?? previous));
       for (const child of after) addChrome(tile, child, TileFlag.AfterContent);
       if (blocks) addBlockSeparators(tile, cursor, context);

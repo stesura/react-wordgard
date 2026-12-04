@@ -1,3 +1,9 @@
+## Unreleased
+
+### Bug fixes
+
+A container shape's leading chrome stays before a native widget at its content's start: the build placed the widget's DOM before the chrome while its tiles said after, and React mounting that chrome later put it after the widget, so the next build threw "A … shape's chrome is between its content's nodes".
+
 ## 0.4.7 (2026-12-04)
 
 No changes of its own: released with the other packages.
