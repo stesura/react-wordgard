@@ -36,12 +36,50 @@
   },
   "duplicates": {
     // Copied from Wordgard's tests, kept as they are.
-    "ignore": ["test/wordgard/**"]
+    "ignore": ["test/wordgard/**"],
+    // Reviewed; reported again if their code changes.
+    "ignoredClones": [
+      // Each framework's demo reads on its own.
+      "dup:578fda38:3",
+      "dup:fb6c7b3c:2",
+      "dup:7a483063:2",
+      "dup:7cb7df30:2",
+      // Bench fixtures.
+      "dup:28f2ee31:2",
+      // Svelte's shape, wrapper and mark parts: alike at first, apart after.
+      "dup:61479ec1:2",
+      "dup:d6278966:2"
+    ]
   },
   "health": {
     // ESLint's sonarjs/cognitive-complexity limit.
     "maxCognitive": 25,
     // Copied from Wordgard's tests; the bench measures, it ships nothing.
-    "ignore": ["test/wordgard/**", "bench/**"]
+    "ignore": ["test/wordgard/**", "bench/**"],
+    // Ceilings at today's values: growing past them reports again.
+    "thresholdOverrides": [
+      {
+        "files": ["packages/core/src/decorations/DecoIterator.ts"],
+        "functions": ["walk", "next", "tagShape"],
+        "maxCyclomatic": 28,
+        "maxCognitive": 49,
+        "maxCrap": 200,
+        "reason": "Copied from Wordgard, kept diffable with upstream"
+      },
+      {
+        "files": ["packages/core/src/decorations/sameViews.ts"],
+        "functions": ["sameView"],
+        "maxCyclomatic": 25,
+        "maxCrap": 165,
+        "reason": "A flat comparison: many branches, none nested"
+      },
+      {
+        "files": ["packages/core/src/decorations/shapeType.ts"],
+        "functions": ["keeps"],
+        "maxCyclomatic": 24,
+        "maxCrap": 150,
+        "reason": "A flat comparison: many branches, none nested"
+      }
+    ]
   }
 }
