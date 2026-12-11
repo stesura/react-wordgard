@@ -14,7 +14,7 @@ import {
 import type { Node as DocNode, Elt } from "wordgard/doc";
 
 import { takesRef } from "../helpers/refs.js";
-import { type ComponentShape, defineShape, idOf } from "@stesura/wordgard-view";
+import { type ComponentShape, componentRegistry, defineShape } from "@stesura/wordgard-view";
 
 /**
  * A React shape's props: `nodeProps`, the content as `children`, and Wordgard's attributes and
@@ -47,11 +47,10 @@ type DrawProps = {
   ref: RefCallback<Element>;
 };
 
-const draws = new Map<string, (props: DrawProps) => ReactElement>();
-
-// By component: calling createShape again with one gives the same shape, so
-// Wordgard sees no configuration change and the registry doesn't grow.
-const shapes = new WeakMap<object, ReactShape>();
+const shapes = componentRegistry<
+  ReturnType<typeof defineShape>,
+  (props: DrawProps) => ReactElement
+>(defineShape, "React shape");
 
 /**
  * A node's shape, for `Decoration.Tag.shape(NodeType, shape)`. `shape.of(element)` is the shape
@@ -59,24 +58,14 @@ const shapes = new WeakMap<object, ReactShape>();
  */
 export const createShape = <E extends Element = HTMLElement>(
   component: ComponentType<ShapeComponentProps<E>>
-): ReactShape => {
-  const found = shapes.get(component);
-  if (found) return found;
-  const { id, shape } = defineShape();
-  draws.set(id, ({ attrs, nodeProps, children, ref }) =>
+): ReactShape =>
+  shapes.register(component, ({ attrs, nodeProps, children, ref }) =>
     createElement(component, {
       ...attrs,
       ref: takesRef(component) ? ref : undefined,
       nodeProps,
       children,
     })
-  );
-  shapes.set(component, shape);
-  return shape;
-};
+  ).shape;
 
-export const drawShape = (elt: Elt<unknown>, props: DrawProps) => {
-  const draw = draws.get(idOf(elt) ?? "");
-  if (!draw) throw new Error("Not a React shape");
-  return draw(props);
-};
+export const drawShape = (elt: Elt<unknown>, props: DrawProps) => shapes.drawOf(elt)(props);

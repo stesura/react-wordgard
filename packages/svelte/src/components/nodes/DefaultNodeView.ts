@@ -10,15 +10,13 @@ import {
   type DecoElt,
   type NodeCell,
   type NodeView,
-  attributedWidget,
   drawnRoot,
-  isComponentShape,
   isComponentWidget,
-  isComponentWrapper,
   nodePos,
-  shapeAttributes,
-  uneditable,
+  shapePart,
+  shapeSelected,
   viewRoot,
+  wrappedPart,
 } from "@stesura/wordgard-view";
 import {
   type DrawContext,
@@ -77,22 +75,15 @@ const renderShape = (
   rooted?: (root: Element) => void
 ): Part => {
   const { node, views, selected } = draw;
-  const widget = attributedWidget(shape);
-  if (widget) {
-    const attrs = shapeAttributes(uneditable(shape, inEditable).shape);
+  const part = shapePart(shape, inEditable, context.words);
+  if (part.kind == "widget") {
+    const { widget, attrs } = part;
     return WidgetView(before, key, { widget, attrs, selected, rooted }, context);
   }
-  const { shape: elt, inEditable: inner } = uneditable(shape, inEditable);
-  // Wordgard fills a wrapper's hole with what it wraps, which a Svelte shape
-  // would drop.
-  if (
-    isComponentShape(elt) &&
-    (elt.children.length > 1 || elt.children.some((child) => child !== 0))
-  )
-    throw new Error(`A ${context.words.name} shape can't wrap: use createWrapper`);
-  if (isComponentShape(elt))
+  const { elt, inEditable: inner } = part;
+  if (part.kind == "shape")
     return ShapeView(before, key, { elt, node, views, selected, rooted }, context);
-  if (isComponentWrapper(elt)) {
+  if (part.kind == "wrapper") {
     const wrapped = (
       inside: Part | undefined,
       wrappedRooted: (root: Element) => void,
@@ -123,8 +114,7 @@ const renderShape = (
   return element;
 };
 
-// What a Svelte wrapper wraps: its hole holds one element or widget, whose
-// root the wrapper's tiles are built down to.
+// What a Svelte wrapper wraps (wrappedPart).
 const renderWrapped = (
   draw: NodeDraw,
   wrapper: DecoElt,
@@ -133,31 +123,16 @@ const renderWrapped = (
   rooted: (root: Element) => void,
   context: DrawContext
 ): Part => {
-  const [child, ...rest] = wrapper.children;
-  const { name } = context.words;
-  if (child === 0) throw new Error(`A ${name} wrapper isn't a shape: use createShape`);
-  if (rest.length || child === undefined || typeof child == "string")
-    throw new Error(`A ${name} wrapper's hole holds one element or widget`);
-  if (child instanceof Elt)
-    return renderShape(draw, child, inEditable, before, "", context, rooted);
-  if (!isComponentWidget(child))
-    throw new Error(
-      `A ${name} wrapper can't wrap a native widget: draw ${draw.node.name} with a ${name} widget`
-    );
-  return WidgetView(
-    before,
-    "",
-    { widget: child, attrs: [], selected: draw.selected, rooted },
-    context
-  );
+  const child = wrappedPart(wrapper, draw.node, context.words);
+  return child instanceof Elt
+    ? renderShape(draw, child, inEditable, before, "", context, rooted)
+    : WidgetView(
+        before,
+        "",
+        { widget: child, attrs: [], selected: draw.selected, rooted },
+        context
+      );
 };
-
-// Wordgard draws a node selection as a class on the node's shape: on its outer
-// element (a widget-drawn node gets one around it), or inside a wrapper a point
-// decoration added after it.
-const isSelected = (shape: DecoElt): boolean =>
-  (Attributes.get(shape.attrs, "class") ?? "").split(" ").includes("wg-selected-node") ||
-  shape.children.some((child) => child instanceof Elt && isSelected(child));
 
 const sameComponents = (a: readonly AnyComponent[] | null, b: readonly AnyComponent[] | null) =>
   a == b || (!!a && !!b && a.length == b.length && a.every((component, i) => component == b[i]));
@@ -212,7 +187,7 @@ const draw = (part: NodePart, force = false) => {
   const tree =
     shape instanceof Elt
       ? renderShape(
-          { node, views: node.isPlot ? children : null, selected: isSelected(shape) },
+          { node, views: node.isPlot ? children : null, selected: shapeSelected(shape) },
           wrapped
             ? Elt.create(shape.tagName, Attributes.merge(shape.attrs, wrapped), shape.children)
             : shape,

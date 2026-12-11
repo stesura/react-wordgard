@@ -6,7 +6,7 @@ import { useLayoutEffect } from "react";
 import type { Wordgard } from "wordgard/editor";
 
 import { useEditorContext } from "../contexts/EditorContext.js";
-import { type EditorEvent, listenersOf } from "@stesura/wordgard-view";
+import { type EditorEvent, addEditorListener } from "@stesura/wordgard-view";
 import { useEditorEventCallback } from "./useEditorEventCallback.js";
 
 /**
@@ -22,11 +22,5 @@ export const useEditorEventListener = <Type extends EditorEvent>(
 ) => {
   const { wg } = useEditorContext();
   const listener = useEditorEventCallback(handler);
-  useLayoutEffect(() => {
-    const listeners = listenersOf(wg, type);
-    listeners.unshift(listener);
-    return () => {
-      listeners.splice(listeners.indexOf(listener), 1);
-    };
-  }, [wg, type, listener]);
+  useLayoutEffect(() => addEditorListener(wg, type, listener), [wg, type, listener]);
 };

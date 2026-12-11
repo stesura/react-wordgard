@@ -2,8 +2,7 @@
 // attribute-shaped marks, or a Vue mark, with its content as its own children.
 import { type VNode, h } from "vue";
 
-import { type ChildView, localTagName, viewRoot } from "@stesura/wordgard-view";
-import { eltProps } from "../../helpers/props.js";
+import { type ChildView, attrsToRecord, localTagName, viewRoot } from "@stesura/wordgard-view";
 import { withRef } from "../../helpers/refs.js";
 import { VueMarkView } from "./VueMarkView.js";
 
@@ -18,6 +17,6 @@ export const MarkView = (
   mark
     ? h(VueMarkView, { key, elt, mark, views: children })
     : withRef(
-        h(localTagName(elt.tagName), { key, ...eltProps(elt.attrs) }, content(children)),
+        h(localTagName(elt.tagName), { key, ...attrsToRecord(elt.attrs, "^") }, content(children)),
         viewRoot
       );

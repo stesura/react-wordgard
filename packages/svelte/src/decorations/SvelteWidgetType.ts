@@ -4,7 +4,7 @@
 import type { Component } from "svelte";
 import type { Widget } from "wordgard/editor";
 
-import { defineWidgetType } from "@stesura/wordgard-view";
+import { widgetRegistry } from "@stesura/wordgard-view";
 import type { AnyComponent } from "../helpers/mountRoot.js";
 
 /** A Svelte widget's props: its value, and the attributes of a node it draws, for its root. */
@@ -23,33 +23,25 @@ export type WidgetTypeSpec<Param> = Omit<Widget.Spec<Param>, "render"> & {
   element?: string;
 };
 
-const components = new WeakMap<
-  Widget.Type<unknown>,
-  { component: AnyComponent; element: string }
->();
+const widgets = widgetRegistry<AnyComponent>();
 
-// Widget.define needs a `render`, which SvelteWordgard never calls: only plain
-// Wordgard, given a Svelte widget, draws this.
-const placeholder = () => document.createElement("span");
+const define = <Param>({
+  component,
+  element,
+  ...spec
+}: WidgetTypeSpec<Param> & Partial<Pick<Widget.Spec<Param>, "render">>): Widget.Type<Param> =>
+  widgets.define(spec, () => component, element);
 
 /** A widget type whose widgets, `type.of(value)`, the component draws. */
-export const createWidgetType = <Param>(spec: WidgetTypeSpec<Param>): Widget.Type<Param> =>
-  createWidgetTypeWithRender({ ...spec, render: placeholder });
+export const createWidgetType: <Param>(spec: WidgetTypeSpec<Param>) => Widget.Type<Param> = define;
 
-// For the tests comparing SvelteWordgard with plain Wordgard, which draws
-// `render`.
-export const createWidgetTypeWithRender = <Param>({
-  component,
-  element = "span",
-  ...spec
-}: WidgetTypeSpec<Param> & Pick<Widget.Spec<Param>, "render">): Widget.Type<Param> => {
-  const type = defineWidgetType<Param>(spec);
-  components.set(type, { component, element });
-  return type;
-};
+// For the tests comparing the view with plain Wordgard, which draws `render`.
+export const createWidgetTypeWithRender: <Param>(
+  spec: WidgetTypeSpec<Param> & Pick<Widget.Spec<Param>, "render">
+) => Widget.Type<Param> = define;
 
 export const widgetComponent = (widget: Widget) => {
-  const found = components.get(widget.type);
-  if (!found) throw new Error("Not a Svelte widget");
-  return found;
+  const component = widgets.drawOf(widget);
+  if (!component) throw new Error("Not a Svelte widget");
+  return { component, element: widgets.elementOf(widget) };
 };

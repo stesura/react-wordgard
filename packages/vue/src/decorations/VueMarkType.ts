@@ -3,7 +3,7 @@
 import type { Component } from "vue";
 import type { Elt, Mark } from "wordgard/doc";
 
-import { type MarkShape, defineMarkShape, idOf } from "@stesura/wordgard-view";
+import { type MarkShape, componentRegistry, defineMarkShape } from "@stesura/wordgard-view";
 
 /** A Vue mark's props, for each run of an equal mark: `markProps.mark` is the document's mark. */
 export type MarkComponentProps = {
@@ -22,27 +22,15 @@ export type MarkShapeOptions = {
   element?: string;
 };
 
-const components = new Map<string, Component>();
-
-// By component, then root element, as Vue shapes are.
-const marks = new WeakMap<Component, ReturnType<typeof defineMarkShape>>();
+const marks = componentRegistry<ReturnType<typeof defineMarkShape>, Component>(
+  defineMarkShape,
+  "Vue mark"
+);
 
 /** A mark's shape, for `Decoration.Mark.shape(MarkType, shape)` or a mark type's own `shape`. */
 export const createMarkShape = (
   component: Component,
   { element = "span" }: MarkShapeOptions = {}
-): MarkShape => {
-  let registered = marks.get(component);
-  if (!registered) {
-    registered = defineMarkShape();
-    components.set(registered.id, component);
-    marks.set(component, registered);
-  }
-  return registered.shape(element);
-};
+): MarkShape => marks.register(component, component).shape(element);
 
-export const markComponent = (elt: Elt<unknown>) => {
-  const component = components.get(idOf(elt) ?? "");
-  if (!component) throw new Error("Not a Vue mark");
-  return component;
-};
+export const markComponent = (elt: Elt<unknown>) => marks.drawOf(elt);

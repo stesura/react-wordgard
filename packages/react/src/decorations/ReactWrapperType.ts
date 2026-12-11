@@ -13,7 +13,7 @@ import {
 import type { Node as DocNode, Elt } from "wordgard/doc";
 
 import { takesRef } from "../helpers/refs.js";
-import { defineWrapper, idOf } from "@stesura/wordgard-view";
+import { componentRegistry, defineWrapper } from "@stesura/wordgard-view";
 
 /**
  * A React wrapper's props: as a shape's, without `contentDOMRef`. `children` is what it wraps.
@@ -43,34 +43,25 @@ type DrawProps = {
   ref: RefCallback<Element>;
 };
 
-const draws = new Map<string, (props: DrawProps) => ReactElement>();
-
-// By component, then root element, as React shapes are.
-const wrappers = new WeakMap<object, ReturnType<typeof defineWrapper>>();
+const wrappers = componentRegistry<
+  ReturnType<typeof defineWrapper>,
+  (props: DrawProps) => ReactElement
+>(defineWrapper, "React wrapper");
 
 /** A wrapper, for `Decoration.Tag.wrapper` and `Decoration.Point.wrapper`. */
 export const createWrapper = <E extends Element = HTMLElement>(
   component: ComponentType<WrapperComponentProps<E>>,
   { element = "div" }: WrapperOptions = {}
-): Elt => {
-  let registered = wrappers.get(component);
-  if (!registered) {
-    registered = defineWrapper();
-    draws.set(registered.id, ({ attrs, nodeProps, children, ref }) =>
+): Elt =>
+  wrappers
+    .register(component, ({ attrs, nodeProps, children, ref }) =>
       createElement(component, {
         ...attrs,
         ref: takesRef(component) ? ref : undefined,
         nodeProps,
         children,
       })
-    );
-    wrappers.set(component, registered);
-  }
-  return registered.elt(element);
-};
+    )
+    .elt(element);
 
-export const drawWrapper = (elt: Elt<unknown>, props: DrawProps) => {
-  const draw = draws.get(idOf(elt) ?? "");
-  if (!draw) throw new Error("Not a React wrapper");
-  return draw(props);
-};
+export const drawWrapper = (elt: Elt<unknown>, props: DrawProps) => wrappers.drawOf(elt)(props);

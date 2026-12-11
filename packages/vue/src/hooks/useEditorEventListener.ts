@@ -2,7 +2,7 @@
 // `prec.highest` Wordgard.domEventHandler per type. The latest registered runs first.
 import type { Wordgard } from "wordgard/editor";
 
-import { type EditorEvent, listenersOf } from "@stesura/wordgard-view";
+import { type EditorEvent, addEditorListener } from "@stesura/wordgard-view";
 import { followEditor, useEditorSource } from "../contexts/EditorContext.js";
 
 /**
@@ -18,14 +18,6 @@ export const useEditorEventListener = <Type extends EditorEvent>(
 ) =>
   followEditor(
     useEditorSource("useEditorEventListener"),
-    ({ wg }) => {
-      const listener = (event: HTMLElementEventMap[Type]) => handler(wg, event);
-      listenersOf(wg, type).unshift(listener);
-      return () => {
-        const listeners = listenersOf(wg, type);
-        const at = listeners.indexOf(listener);
-        if (at >= 0) listeners.splice(at, 1);
-      };
-    },
+    ({ wg }) => addEditorListener(wg, type, (event) => handler(wg, event)),
     true
   );

@@ -13,6 +13,7 @@ import type { Node } from "wordgard/doc";
 
 import {
   type DecoElt,
+  attrsToRecord,
   createDecorationHandlers,
   createWrapperHandle,
   decorationRoot,
@@ -22,7 +23,6 @@ import {
 import { ContentKey, WrappedKey } from "../contexts/ContentContext.js";
 import { DecorationKey, DecorationRootKey } from "../contexts/DecorationContext.js";
 import { wrapperComponent } from "../decorations/VueWrapperType.js";
-import { decorationProps } from "../helpers/props.js";
 import { type DOMRef, forwardTo, mergeRefs, rootRef } from "../helpers/refs.js";
 import { vueWords } from "../words.js";
 
@@ -56,7 +56,7 @@ export const WrapperView = defineComponent(
     return () => {
       const { elt, wrapped } = props;
       draw.value = () => wrapped(wrappedRef);
-      const attrs = decorationProps(shapeAttributes(elt));
+      const attrs = attrsToRecord(shapeAttributes(elt));
       const vnode = h(wrapperComponent(elt), { ...attrs, nodeProps: nodeProps.value });
       return attach(vnode, elt.tagName);
     };

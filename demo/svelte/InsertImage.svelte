@@ -1,63 +1,29 @@
 <!--
-  Adapted from react-wordgard's demo (demo/InsertImage.tsx, by way of vue-wordgard's) for Svelte: a
-  form asking for an image's link and alt text, which inserts it as a block figure, after
-  Wordgard's image dialog.
+  Adapted from react-wordgard's demo (demo/InsertImage.tsx, by way of vue-wordgard's) for Svelte: the
+  image form (imageForm.ts), drawn by Svelte.
 -->
 <script lang="ts">
-  import { ChangeSet, type Mark } from "wordgard/doc";
-  import { GardSelection } from "wordgard/state";
-  import { Figure, ImageAlt } from "wordgard/types";
-
   import { useEditorEffect, useEditorState, useWordgard } from "@stesura/svelte-wordgard";
-  import { description, formOpen, setOpen } from "./insertImage.js";
+  import { closeForm, description, formCoords, isFormOpen, submitForm } from "../imageForm.js";
   import { portal } from "./portal.js";
 
   const wg = useWordgard();
   const editorState = useEditorState();
-  const open = $derived(editorState.current.field(formOpen, false) ?? false);
+  const open = $derived(isFormOpen(editorState.current));
   let coords = $state.raw<{ left: number; top: number } | null>(null);
 
-  // Under the menu button, read after the update that opened the form.
   useEditorEffect(
     (wg) => {
-      const anchor = open && wg.dom.querySelector(`[aria-label="${description}"]`);
-      if (!anchor) {
-        coords = null;
-        return;
-      }
-      // The button ends the menu bar: the form hangs leftwards from it.
-      const { right, bottom } = anchor.getBoundingClientRect();
-      coords = { left: right + scrollX, top: bottom + scrollY + 4 };
+      coords = formCoords(wg, open);
     },
     () => open
   );
 
-  const close = () => {
-    wg.dispatch({ effects: setOpen.of(false) });
-    wg.focus();
-  };
-
-  const insert = (src: string, alt: string) => {
-    const { sel } = wg.state;
-    const marks: Mark.Set = alt ? ImageAlt.of(alt).addToSet([]) : [];
-    const figure = Figure.of(src, marks);
-    const change = { from: sel.from.pos, to: sel.to.pos, insert: [figure], fit: true };
-    const pos = ChangeSet.create(wg.state.doc, change).findInserted((tag) => tag == figure);
-    wg.dispatch({
-      changes: change,
-      effects: setOpen.of(false),
-      userEvent: "insert.image",
-      selection: pos == null ? undefined : GardSelection.node(pos, figure),
-    });
-    wg.focus();
-  };
+  const close = () => closeForm(wg);
 
   const save = (event: SubmitEvent) => {
     event.preventDefault();
-    if (!(event.currentTarget instanceof HTMLFormElement)) return;
-    const data = new FormData(event.currentTarget);
-    const src = String(data.get("src") ?? "").trim();
-    if (src) insert(src, String(data.get("alt") ?? "").trim());
+    submitForm(wg, event.currentTarget);
   };
 
   const escape = (event: KeyboardEvent) => {

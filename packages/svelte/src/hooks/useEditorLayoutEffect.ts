@@ -1,15 +1,11 @@
 // Adapted from react-wordgard's useEditorLayoutEffect (by way of vue-wordgard's) for Svelte. The
 // script runs once, so `read` and `write` read the component's state as it is when they run.
 import { onDestroy } from "svelte";
-import type { Wordgard } from "wordgard/editor";
 
+import { type EditorLayoutEffect, addLayoutEffect } from "@stesura/wordgard-view";
 import { useEditorContext } from "../contexts/EditorContext.js";
 
-/** The `read` and `write` pair `useEditorLayoutEffect` takes. */
-export type EditorLayoutEffect<T> = {
-  read: (wg: Wordgard) => T | undefined;
-  write: (value: T, wg: Wordgard) => void;
-};
+export type { EditorLayoutEffect };
 
 /**
  * Runs inside every editor update, without rendering: `read` in Wordgard's read phase, then `write`
@@ -19,15 +15,6 @@ export type EditorLayoutEffect<T> = {
  * scheduled, which spares Wordgard measuring again. Reads run in the order the effects were
  * registered.
  */
-export const useEditorLayoutEffect = <T>({ read, write }: EditorLayoutEffect<T>) => {
-  const { wg, measures, requestMeasure } = useEditorContext("useEditorLayoutEffect");
-  const entry = () => {
-    const value = read(wg);
-    return value === undefined ? null : () => write(value, wg);
-  };
-  measures.add(entry);
-  requestMeasure();
-  onDestroy(() => {
-    measures.delete(entry);
-  });
+export const useEditorLayoutEffect = <T>(effect: EditorLayoutEffect<T>) => {
+  onDestroy(addLayoutEffect(useEditorContext("useEditorLayoutEffect"), () => effect));
 };

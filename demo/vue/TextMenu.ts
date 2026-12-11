@@ -2,45 +2,11 @@
 // over a text selection, after Stesura's text menu, simplified: marks only, shown once the mouse
 // is up.
 import { computed, defineComponent, ref } from "vue";
-import { Command, canAddMarkInRange, toggleMark } from "wordgard/command";
 import type { Mark } from "wordgard/doc";
-import { link } from "wordgard/schema";
-import { GardSelection, type GardState } from "wordgard/state";
-import {
-  BackgroundColor,
-  Code,
-  Emphasis,
-  Link,
-  Strikethrough,
-  Strong,
-  Underline,
-} from "wordgard/types";
 
 import { useEditorEventListener, useEditorState, useWordgard } from "@stesura/vue-wordgard";
+import { buttons, hasLink, isActive, menuFrom, toggle, toggleLink } from "../textFormatting.js";
 import { useFloatingAt } from "./useFloatingAt.js";
-
-const buttons: { label: string; title: string; mark: Mark }[] = [
-  { label: "B", title: "Bold", mark: Strong },
-  { label: "I", title: "Italic", mark: Emphasis },
-  { label: "U", title: "Underline", mark: Underline },
-  { label: "S", title: "Strikethrough", mark: Strikethrough },
-  { label: "</>", title: "Code", mark: Code },
-  { label: "H", title: "Highlight", mark: BackgroundColor.of("#fde68a") },
-];
-
-// As Wordgard's mark buttons: active when no selected text could take it.
-const isActive = (state: GardState, mark: Mark) =>
-  !state.selection.ranges.some((r) => canAddMarkInRange(state.doc, r.from, r.to, mark));
-
-const hasLink = (state: GardState) => {
-  let found = false;
-  for (const { from, to } of state.selection.ranges)
-    state.doc.iterate(from, to, (node) => {
-      if (Link.isInSet(node.marks)) found = true;
-      return !found;
-    });
-  return found;
-};
 
 export const TextMenu = defineComponent({
   setup() {
@@ -64,10 +30,7 @@ export const TextMenu = defineComponent({
       return false;
     });
 
-    const from = computed(() => {
-      const { selection } = state.value;
-      return selection.empty || selection instanceof GardSelection.Node ? null : selection.from;
-    });
+    const from = computed(() => menuFrom(state.value));
     const open = computed(() => focused.value && !pointerDown.value && from.value != null);
     const active = computed(() =>
       open.value ? buttons.map(({ mark }) => isActive(state.value, mark)) : []
@@ -75,9 +38,15 @@ export const TextMenu = defineComponent({
     const linked = computed(() => open.value && hasLink(state.value));
     const coords = useFloatingAt(computed(() => (open.value ? from.value : null)));
 
-    const toggle = (mark: Mark) => Command.dispatch(wg, toggleMark, mark);
-    const toggleLink = () => Command.dispatch(wg, link.button.run);
-    return { buttons, open, active, linked, coords, toggle, toggleLink };
+    return {
+      buttons,
+      open,
+      active,
+      linked,
+      coords,
+      toggle: (mark: Mark) => toggle(wg, mark),
+      toggleLink: () => toggleLink(wg),
+    };
   },
   // The mousedown's default kept would take the editor's focus and selection.
   template: `

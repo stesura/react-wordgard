@@ -5,7 +5,7 @@ import type { Component } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import type { Elt, Mark } from "wordgard/doc";
 
-import { type MarkShape, defineMarkShape, idOf } from "@stesura/wordgard-view";
+import { type MarkShape, componentRegistry, defineMarkShape } from "@stesura/wordgard-view";
 import type { AnyComponent } from "../helpers/mountRoot.js";
 
 /**
@@ -30,26 +30,15 @@ export type MarkShapeOptions = {
   element?: string;
 };
 
-const components = new Map<string, AnyComponent>();
-
-const marks = new WeakMap<AnyComponent, ReturnType<typeof defineMarkShape>>();
+const marks = componentRegistry<ReturnType<typeof defineMarkShape>, AnyComponent>(
+  defineMarkShape,
+  "Svelte mark"
+);
 
 /** A mark's shape, for `Decoration.Mark.shape(MarkType, shape)` or a mark type's own `shape`. */
 export const createMarkShape = (
   component: Component<MarkComponentProps>,
   { element = "span" }: MarkShapeOptions = {}
-): MarkShape => {
-  let registered = marks.get(component);
-  if (!registered) {
-    registered = defineMarkShape();
-    components.set(registered.id, component);
-    marks.set(component, registered);
-  }
-  return registered.shape(element);
-};
+): MarkShape => marks.register(component, component).shape(element);
 
-export const markComponent = (elt: Elt<unknown>) => {
-  const component = components.get(idOf(elt) ?? "");
-  if (!component) throw new Error("Not a Svelte mark");
-  return component;
-};
+export const markComponent = (elt: Elt<unknown>) => marks.drawOf(elt);

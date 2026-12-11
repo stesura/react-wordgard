@@ -5,7 +5,7 @@ import type { Component } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import type { Node as DocNode, Elt } from "wordgard/doc";
 
-import { type ComponentShape, defineShape, idOf } from "@stesura/wordgard-view";
+import { type ComponentShape, componentRegistry, defineShape } from "@stesura/wordgard-view";
 import type { AnyComponent } from "../helpers/mountRoot.js";
 
 /**
@@ -29,27 +29,16 @@ export type ShapeComponentProps = {
  */
 export type SvelteShape = ComponentShape;
 
-const components = new Map<string, AnyComponent>();
-
-// By component: calling createShape again with one gives the same shape, so
-// Wordgard sees no configuration change and the registry doesn't grow.
-const shapes = new WeakMap<AnyComponent, SvelteShape>();
+const shapes = componentRegistry<ReturnType<typeof defineShape>, AnyComponent>(
+  defineShape,
+  "Svelte shape"
+);
 
 /**
  * A node's shape, for `Decoration.Tag.shape(NodeType, shape)`. `shape.of(element)` is the shape
  * with another root element, also for `Decoration.Point.shape`.
  */
-export const createShape = (component: Component<ShapeComponentProps>): SvelteShape => {
-  const found = shapes.get(component);
-  if (found) return found;
-  const { id, shape } = defineShape();
-  components.set(id, component);
-  shapes.set(component, shape);
-  return shape;
-};
+export const createShape = (component: Component<ShapeComponentProps>): SvelteShape =>
+  shapes.register(component, component).shape;
 
-export const shapeComponent = (elt: Elt<unknown>) => {
-  const component = components.get(idOf(elt) ?? "");
-  if (!component) throw new Error("Not a Svelte shape");
-  return component;
-};
+export const shapeComponent = (elt: Elt<unknown>) => shapes.drawOf(elt);

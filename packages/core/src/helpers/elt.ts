@@ -2,13 +2,14 @@
 // `Elt`s takes, without React.
 import type { Attributes } from "wordgard/doc";
 
-// Wordgard's attributes are a flat [name, value, ...] array.
-export const attrsToRecord = (attrs: Attributes) => {
+// Wordgard's attributes are a flat [name, value, ...] array. `prefix` goes
+// before each name (Vue's `^`, which sets the attribute, not the property).
+export const attrsToRecord = (attrs: Attributes, prefix = "") => {
   const record: Record<string, string> = {};
   for (let i = 0; i + 1 < attrs.length; i += 2) {
     const name = attrs[i];
     const value = attrs[i + 1];
-    if (name !== undefined && value !== undefined) record[name] = value;
+    if (name !== undefined && value !== undefined) record[prefix + name] = value;
   }
   return record;
 };

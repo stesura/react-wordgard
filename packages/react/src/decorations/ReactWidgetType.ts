@@ -15,7 +15,7 @@ import {
 import type { Widget } from "wordgard/editor";
 
 import { takesRef } from "../helpers/refs.js";
-import { defineWidgetType } from "@stesura/wordgard-view";
+import { widgetRegistry } from "@stesura/wordgard-view";
 
 /**
  * A React widget's props: its `value`, and, for a widget drawing a node, the node's attributes for
@@ -47,45 +47,48 @@ type Draw = (
   attrs: HTMLProps<HTMLElement>
 ) => ReactElement | null;
 
-const components = new WeakMap<Widget.Type<unknown>, { draw: Draw; element: string }>();
+const widgets = widgetRegistry<Draw>();
 
-// Widget.define needs a `render`, which ReactWordgard never calls: only plain
-// Wordgard, given a React widget, draws this.
-const placeholder = () => document.createElement("span");
+const define = <Param, E extends Element = HTMLElement>({
+  component,
+  element,
+  ...spec
+}: WidgetTypeSpec<Param, E> & Partial<Pick<Widget.Spec<Param>, "render">>): Widget.Type<Param> =>
+  widgets.define(
+    spec,
+    (type) => {
+      // A type guard, not checked by the compiler: a widget of `type` was made
+      // by `type.of`, so its value is a Param.
+      const own = (widget: Widget): widget is Widget<Param> => widget.type == type;
+      return (widget, ref, attrs) =>
+        own(widget)
+          ? createElement(component, {
+              ...attrs,
+              value: widget.value,
+              ref: takesRef(component) ? ref : undefined,
+            })
+          : null;
+    },
+    element
+  );
 
 /** A widget type whose widgets, `type.of(value)`, the component draws. */
-export const createWidgetType = <Param, E extends Element = HTMLElement>(
+export const createWidgetType: <Param, E extends Element = HTMLElement>(
   spec: WidgetTypeSpec<Param, E>
-): Widget.Type<Param> => createWidgetTypeWithRender({ ...spec, render: placeholder });
+) => Widget.Type<Param> = define;
 
 // For the tests comparing ReactWordgard with plain Wordgard, which draws
 // `render`.
-export const createWidgetTypeWithRender = <Param, E extends Element = HTMLElement>(
+export const createWidgetTypeWithRender: <Param, E extends Element = HTMLElement>(
   spec: WidgetTypeSpec<Param, E> & Pick<Widget.Spec<Param>, "render">
-): Widget.Type<Param> => {
-  const { component, element = "span", ...widgetSpec } = spec;
-  const type = defineWidgetType<Param>(widgetSpec);
-  // A type guard, not checked by the compiler: a widget of `type` was made by
-  // `type.of`, so its value is a Param.
-  const own = (widget: Widget): widget is Widget<Param> => widget.type == type;
-  const draw: Draw = (widget, ref, attrs) =>
-    own(widget)
-      ? createElement(component, {
-          ...attrs,
-          value: widget.value,
-          ref: takesRef(component) ? ref : undefined,
-        })
-      : null;
-  components.set(type, { draw, element });
-  return type;
-};
+) => Widget.Type<Param> = define;
 
 // The widget's component, its ref on the root element.
 export const drawWidget = (
   widget: Widget,
   ref: RefCallback<Element>,
   attrs: HTMLProps<HTMLElement> = {}
-) => components.get(widget.type)?.draw(widget, ref, attrs) ?? null;
+) => widgets.drawOf(widget)?.(widget, ref, attrs) ?? null;
 
 // The root a React widget's DecorationRoot draws.
-export const widgetElement = (widget: Widget) => components.get(widget.type)?.element ?? "span";
+export const widgetElement = widgets.elementOf;

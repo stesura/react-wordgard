@@ -5,7 +5,7 @@ import type { Component } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import type { Node as DocNode, Elt } from "wordgard/doc";
 
-import { defineWrapper, idOf } from "@stesura/wordgard-view";
+import { componentRegistry, defineWrapper } from "@stesura/wordgard-view";
 import type { AnyComponent } from "../helpers/mountRoot.js";
 
 /**
@@ -30,26 +30,15 @@ export type WrapperOptions = {
   element?: string;
 };
 
-const components = new Map<string, AnyComponent>();
-
-const wrappers = new WeakMap<AnyComponent, ReturnType<typeof defineWrapper>>();
+const wrappers = componentRegistry<ReturnType<typeof defineWrapper>, AnyComponent>(
+  defineWrapper,
+  "Svelte wrapper"
+);
 
 /** A wrapper, for `Decoration.Tag.wrapper` and `Decoration.Point.wrapper`. */
 export const createWrapper = (
   component: Component<WrapperComponentProps>,
   { element = "div" }: WrapperOptions = {}
-): Elt => {
-  let registered = wrappers.get(component);
-  if (!registered) {
-    registered = defineWrapper();
-    components.set(registered.id, component);
-    wrappers.set(component, registered);
-  }
-  return registered.elt(element);
-};
+): Elt => wrappers.register(component, component).elt(element);
 
-export const wrapperComponent = (elt: Elt<unknown>) => {
-  const component = components.get(idOf(elt) ?? "");
-  if (!component) throw new Error("Not a Svelte wrapper");
-  return component;
-};
+export const wrapperComponent = (elt: Elt<unknown>) => wrappers.drawOf(elt);

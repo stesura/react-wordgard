@@ -6,6 +6,7 @@ import type { Mark } from "wordgard/doc";
 import {
   type ChildView,
   type DecoElt,
+  attrsToRecord,
   createDecorationHandlers,
   createShapeHandle,
   decorationRoot,
@@ -14,7 +15,6 @@ import {
 import { ContentKey, WrappedKey } from "../../contexts/ContentContext.js";
 import { DecorationKey, DecorationRootKey } from "../../contexts/DecorationContext.js";
 import { markComponent } from "../../decorations/VueMarkType.js";
-import { decorationProps } from "../../helpers/props.js";
 import { mergeRefs, rootRef } from "../../helpers/refs.js";
 
 type Props = {
@@ -45,7 +45,7 @@ export const VueMarkView = defineComponent(
     return () => {
       const { elt } = props;
       views.value = props.views;
-      const attrs = decorationProps(shapeAttributes(elt));
+      const attrs = attrsToRecord(shapeAttributes(elt));
       const vnode = h(markComponent(elt), { ...attrs, markProps: markProps.value });
       return attach(vnode, elt.tagName);
     };

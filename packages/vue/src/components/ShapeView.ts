@@ -8,6 +8,7 @@ import type { Node } from "wordgard/doc";
 import {
   type ChildView,
   type DecoElt,
+  attrsToRecord,
   createDecorationHandlers,
   createShapeHandle,
   decorationRoot,
@@ -17,7 +18,6 @@ import {
 import { ContentKey, WrappedKey } from "../contexts/ContentContext.js";
 import { DecorationKey, DecorationRootKey } from "../contexts/DecorationContext.js";
 import { shapeComponent } from "../decorations/VueShapeType.js";
-import { decorationProps } from "../helpers/props.js";
 import { type DOMRef, forwardTo, mergeRefs, rootRef } from "../helpers/refs.js";
 import { vueWords } from "../words.js";
 
@@ -55,7 +55,7 @@ export const ShapeView = defineComponent(
       const { elt } = props;
       handle.atom = !elt.hasContent;
       views.value = props.content;
-      const attrs = decorationProps(shapeAttributes(elt));
+      const attrs = attrsToRecord(shapeAttributes(elt));
       const vnode = h(shapeComponent(elt), { ...attrs, nodeProps: nodeProps.value });
       return attach(vnode, elt.tagName);
     };

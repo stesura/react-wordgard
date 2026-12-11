@@ -4,44 +4,8 @@ import "./main.css";
 
 import React, { StrictMode, forwardRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Command, Menu, toggleBlock } from "wordgard/command";
-import { Decoration, Wordgard, dropCursor, menuBar } from "wordgard/editor";
-import { history } from "wordgard/history";
-import {
-  alignment,
-  backgroundColor,
-  blockDoc,
-  blockquote,
-  bulletList,
-  code,
-  codeBlock,
-  color,
-  emphasis,
-  heading,
-  horizontalRule,
-  lineBreak,
-  link,
-  orderedList,
-  paragraph,
-  strikethrough,
-  strong,
-  subscript,
-  superscript,
-  underline,
-} from "wordgard/schema";
-import { GardState } from "wordgard/state";
-import {
-  CaptionedFigure,
-  Cell,
-  Figure,
-  HeaderCell,
-  Image,
-  ImageAlt,
-  ImageSize,
-  Link,
-  Table,
-  TableRow,
-} from "wordgard/types";
+import { Decoration, type Wordgard } from "wordgard/editor";
+import { Figure, Image, ImageAlt, ImageSize, Link } from "wordgard/types";
 
 import {
   WordgardDoc,
@@ -50,7 +14,8 @@ import {
   useEditorEffect,
   useEditorStateSelector,
 } from "@stesura/react-wordgard";
-import { InsertImage, insertImage } from "./InsertImage.js";
+import { demoConfig } from "./config.js";
+import { InsertImage } from "./InsertImage.js";
 import { MentionMenu } from "./MentionMenu.js";
 import { TextMenu } from "./TextMenu.js";
 import { CalloutShape } from "./decorations/Callout.js";
@@ -58,7 +23,7 @@ import { ResizableFigure } from "./decorations/Figure.js";
 import { LinkShape } from "./decorations/Link.js";
 import { MentionWidget } from "./decorations/Mention.js";
 import { doc } from "./doc.js";
-import { Callout, CalloutKind, CalloutTitle, Mention } from "./schema.js";
+import { Callout, Mention } from "./schema.js";
 
 declare global {
   interface Window {
@@ -81,14 +46,6 @@ const ImageView = forwardRef<HTMLImageElement, { value: string }>(({ value }, re
 });
 const ReactImage = createWidgetType({ component: ImageView });
 
-const calloutButton = Menu.Button.define({
-  run: Command.bind(toggleBlock, Callout),
-  label: "Callout",
-  description: "Toggle a callout",
-  enable: (state) => !state.readOnly,
-  parent: Menu.Group.insert,
-});
-
 const WordCount = () => {
   const words = useEditorStateSelector(
     (state) => state.doc.textContent().split(/\s+/).filter(Boolean).length
@@ -104,52 +61,7 @@ const Expose = () => {
   return null;
 };
 
-const config = [
-  blockDoc(),
-  paragraph(),
-  heading(),
-  blockquote(),
-  bulletList(),
-  orderedList(),
-  codeBlock(),
-  // inlineMarks() without link.tooltip: LinkShape draws the link's card.
-  strong(),
-  emphasis(),
-  GardState.schemaElement.of(Link),
-  link.button,
-  link.keyBinding,
-  link.pasteOver,
-  code(),
-  underline(),
-  strikethrough(),
-  superscript(),
-  subscript(),
-  color(),
-  backgroundColor(),
-  alignment(),
-  lineBreak(),
-  horizontalRule(),
-  GardState.schemaElement.of([
-    Callout,
-    CalloutKind,
-    CalloutTitle,
-    Mention,
-    Image,
-    Figure,
-    ImageAlt,
-    ImageSize,
-    CaptionedFigure,
-    Table,
-    TableRow,
-    Cell,
-    HeaderCell,
-  ]),
-  history(),
-  menuBar(),
-  dropCursor(),
-  calloutButton,
-  insertImage,
-  Wordgard.label("Demo document"),
+const config = demoConfig([
   Decoration.Tag.shape(Callout, CalloutShape),
   Decoration.Tag.shape(Figure, (tag) =>
     ResizableFigure.of({ src: tag.param, alt: tag.mark(ImageAlt), width: tag.mark(ImageSize) })
@@ -157,7 +69,7 @@ const config = [
   Decoration.Tag.shape(Mention, (tag) => MentionWidget.of(tag.param)),
   Decoration.Tag.shape(Image, (tag) => ReactImage.of(tag.param)),
   Decoration.Mark.shape(Link, LinkShape),
-];
+]);
 
 const root = document.getElementById("editor");
 if (!root) throw new Error("No #editor element");

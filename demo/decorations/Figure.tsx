@@ -1,8 +1,5 @@
-// A block image resized by dragging its handles, after Stesura's
-// ImageResizeFrame, simplified: width only (Wordgard's ImageSize mark), the
-// image itself previews the drag, and the size commits once, on release.
+// The resizable figure (figureResize.ts), drawn by React.
 import React, { type PointerEvent, forwardRef, useRef, useState } from "react";
-import { ImageSize } from "wordgard/types";
 
 import {
   type WidgetComponentProps,
@@ -14,21 +11,17 @@ import {
   useStopEvent,
 } from "@stesura/react-wordgard";
 
-type FigureValue = { src: string; alt: string | undefined; width: number | undefined };
-
-const MIN_WIDTH = 50;
-
-// -1 for the handles that grow the image leftwards.
-const handles = [
-  { name: "top-left", sign: -1 },
-  { name: "top-right", sign: 1 },
-  { name: "left", sign: -1 },
-  { name: "right", sign: 1 },
-  { name: "bottom-left", sign: -1 },
-  { name: "bottom-right", sign: 1 },
-];
-
-type Drag = { pointerId: number; startX: number; startWidth: number; sign: number; width: number };
+import {
+  type Drag,
+  type FigureValue,
+  commitDrag,
+  dragTo,
+  endsDrag,
+  figureEq,
+  handles,
+  onHandle,
+  startDrag,
+} from "../figureResize.js";
 
 const FigureView = forwardRef<HTMLElement, WidgetComponentProps<FigureValue>>(
   ({ value: { src, alt, width }, className, ...props }, ref) => {
@@ -45,45 +38,23 @@ const FigureView = forwardRef<HTMLElement, WidgetComponentProps<FigureValue>>(
       setDrag(next);
     };
 
-    // Wordgard would start a selection or a node drag from the handles.
-    useStopEvent(
-      (_wg, event) => event.target instanceof Element && !!event.target.closest(".resize-handle")
-    );
+    useStopEvent(onHandle);
 
-    const commit = useEditorEventCallback((wg, next: number) => {
-      wg.dispatch({
-        changes: { from: getPos(), add: ImageSize.of(next) },
-        userEvent: "image.resize",
-      });
-    });
+    const commit = useEditorEventCallback((wg, done: Drag) => commitDrag(wg, getPos, done));
 
     const start = (sign: number) => (event: PointerEvent) => {
-      const img = imgRef.current;
-      if (event.button != 0 || !img) return;
-      event.preventDefault();
-      event.currentTarget.setPointerCapture(event.pointerId);
-      const startWidth = img.getBoundingClientRect().width;
-      update({
-        pointerId: event.pointerId,
-        startX: event.clientX,
-        startWidth,
-        sign,
-        width: startWidth,
-      });
+      const next = startDrag(event, imgRef.current, sign);
+      if (next) update(next);
     };
     const move = (event: PointerEvent) => {
-      const current = dragRef.current;
-      if (!current || event.pointerId != current.pointerId) return;
-      // The figure's container: the figure itself has the committed width.
-      const max = figureRef.current?.parentElement?.clientWidth ?? Infinity;
-      const next = current.startWidth + current.sign * (event.clientX - current.startX);
-      update({ ...current, width: Math.round(Math.min(max, Math.max(MIN_WIDTH, next))) });
+      const next = dragTo(dragRef.current, event, figureRef.current);
+      if (next) update(next);
     };
     const end = (keep: boolean) => (event: PointerEvent) => {
       const current = dragRef.current;
-      if (!current || event.pointerId != current.pointerId) return;
+      if (!endsDrag(current, event)) return;
       update(null);
-      if (keep && current.width != current.startWidth) commit(current.width);
+      if (keep) commit(current);
     };
 
     const shown = drag?.width ?? width;
@@ -114,6 +85,6 @@ const FigureView = forwardRef<HTMLElement, WidgetComponentProps<FigureValue>>(
 );
 
 export const ResizableFigure = createWidgetType({
-  eq: (a, b) => a.src == b.src && a.alt == b.alt && a.width == b.width,
+  eq: figureEq,
   component: FigureView,
 });

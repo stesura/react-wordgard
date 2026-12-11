@@ -1,6 +1,6 @@
 // What react-wordgard and vue-wordgard take from the core. Not an API for apps: it changes with
 // the views, released with them at the same version.
-export { type EditorEvent, listenersOf } from "./contexts/editorEvents.js";
+export { addEditorListener, type EditorEvent, listenersOf } from "./contexts/editorEvents.js";
 export {
   createDecorationHandlers,
   type DecorationHandlers,
@@ -14,6 +14,7 @@ export {
   VOID,
   type WrapperView,
 } from "./decorations/iterDeco.js";
+export { componentRegistry } from "./decorations/componentRegistry.js";
 export { defineMarkShape, isComponentMark, type MarkShape } from "./decorations/markType.js";
 export {
   createNodeWrappers,
@@ -27,20 +28,22 @@ export {
   createShapeHandle,
   createWrapperHandle,
   defineShape,
-  idOf,
-  isComponentShape,
   nodePos,
   shapeAttributes,
 } from "./decorations/shapeType.js";
 export { rootReplaced } from "./decorations/replacedRoots.js";
+export { type ShapePart, shapePart, shapeSelected, wrappedPart } from "./decorations/shapeParts.js";
+export { isComponentWidget, widgetRegistry, widgetRoot } from "./decorations/widgetType.js";
+export { defineWrapper } from "./decorations/wrapperType.js";
 export {
-  attributedWidget,
-  defineWidgetType,
-  isComponentWidget,
-  widgetRoot,
-} from "./decorations/widgetType.js";
-export { defineWrapper, isComponentWrapper } from "./decorations/wrapperType.js";
-export { batch, type EditorValue, editorOf, findEditor, type StateField } from "./editorStore.js";
+  addLayoutEffect,
+  batch,
+  type EditorLayoutEffect,
+  type EditorValue,
+  editorOf,
+  findEditor,
+  type StateField,
+} from "./editorStore.js";
 export { attrsToRecord, localTagName, namespaced } from "./helpers/elt.js";
 export { staticCopy } from "./helpers/staticCopy.js";
 export { isTrailingBreak } from "./helpers/trailingBreak.js";

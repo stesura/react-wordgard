@@ -5,6 +5,7 @@ import type { Widget } from "wordgard/editor";
 
 import {
   VOID,
+  attrsToRecord,
   createDecorationHandlers,
   decorationRoot,
   rootReplaced,
@@ -13,7 +14,6 @@ import {
 import { ContentKey, WrappedKey } from "../contexts/ContentContext.js";
 import { DecorationKey, DecorationRootKey } from "../contexts/DecorationContext.js";
 import { drawWidget, widgetElement } from "../decorations/VueWidgetType.js";
-import { decorationProps } from "../helpers/props.js";
 import { type DOMRef, forwardTo, mergeRefs, rootRef } from "../helpers/refs.js";
 
 type Props = {
@@ -57,7 +57,7 @@ export const WidgetView = defineComponent(
     const attach = rootRef(instance, ref);
     return () => {
       if (!drawn.eq(props.widget)) drawn = props.widget;
-      const attrs = decorationProps(props.attrs ?? []);
+      const attrs = attrsToRecord(props.attrs ?? []);
       // As react-wordgard's: a non-editable void root is drawn uneditable,
       // which Wordgard 0.7.0's setUneditable would otherwise set after
       // insertion.

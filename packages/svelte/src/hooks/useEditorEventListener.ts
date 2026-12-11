@@ -4,7 +4,7 @@
 import { onDestroy } from "svelte";
 import type { Wordgard } from "wordgard/editor";
 
-import { type EditorEvent, listenersOf } from "@stesura/wordgard-view";
+import { type EditorEvent, addEditorListener } from "@stesura/wordgard-view";
 import { useEditorContext } from "../contexts/EditorContext.js";
 
 /**
@@ -19,11 +19,5 @@ export const useEditorEventListener = <Type extends EditorEvent>(
   handler: (wg: Wordgard, event: HTMLElementEventMap[Type]) => boolean | void
 ) => {
   const { wg } = useEditorContext("useEditorEventListener");
-  const listener = (event: HTMLElementEventMap[Type]) => handler(wg, event);
-  listenersOf(wg, type).unshift(listener);
-  onDestroy(() => {
-    const listeners = listenersOf(wg, type);
-    const at = listeners.indexOf(listener);
-    if (at >= 0) listeners.splice(at, 1);
-  });
+  onDestroy(addEditorListener(wg, type, (event) => handler(wg, event)));
 };

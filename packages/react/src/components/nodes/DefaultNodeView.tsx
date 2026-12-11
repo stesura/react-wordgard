@@ -9,7 +9,7 @@ import React, {
   type ReactNode,
   createElement,
 } from "react";
-import { Attributes, Elt, type Node } from "wordgard/doc";
+import { Elt, type Node } from "wordgard/doc";
 
 import { NodeWrapperContext } from "../../contexts/NodeWrapperContext.js";
 import { DrawnRoot, NodeRootPropsBoundary } from "../NodeRootProps.js";
@@ -19,18 +19,17 @@ import {
   type DecoElt,
   type NodeCell,
   type NodeView,
-  attributedWidget,
-  isComponentShape,
   isComponentWidget,
-  isComponentWrapper,
   nodePos,
-  shapeAttributes,
-  uneditable,
+  shapePart,
+  shapeSelected,
   viewRoot,
+  wrappedPart,
 } from "@stesura/wordgard-view";
 import { attrsToRecord, eltProps, reactTagName } from "../../helpers/index.js";
 import { ShapeView } from "../ShapeView.js";
 import { WidgetView } from "../WidgetView.js";
+import { reactWords } from "../../words.js";
 import { WrapperView } from "../WrapperView.js";
 
 // ChildNodeViews, which draws a node's content.
@@ -60,26 +59,19 @@ const renderShape = (
   root = false
 ): ReactElement => {
   const { node, content, selected } = draw;
-  const widget = attributedWidget(shape);
-  if (widget)
+  const part = shapePart(shape, inEditable, reactWords);
+  if (part.kind == "widget")
     return (
       <WidgetView
         key={key}
-        widget={widget}
-        attrs={shapeAttributes(uneditable(shape, inEditable).shape)}
+        widget={part.widget}
+        attrs={part.attrs}
         selected={selected}
         outerRef={ref}
       />
     );
-  const { shape: elt, inEditable: inner } = uneditable(shape, inEditable);
-  // Wordgard fills a wrapper's hole with what it wraps, which a React shape
-  // would drop.
-  if (
-    isComponentShape(elt) &&
-    (elt.children.length > 1 || elt.children.some((child) => child !== 0))
-  )
-    throw new Error("A React shape can't wrap: use createWrapper");
-  if (isComponentShape(elt))
+  const { elt, inEditable: inner } = part;
+  if (part.kind == "shape")
     return (
       <ShapeView
         key={key}
@@ -90,7 +82,7 @@ const renderShape = (
         outerRef={ref}
       />
     );
-  if (isComponentWrapper(elt))
+  if (part.kind == "wrapper")
     return (
       <WrapperView
         key={key}
@@ -127,34 +119,20 @@ const renderShape = (
   return createElement(reactTagName(elt.tagName), props, ...children);
 };
 
-// What a React wrapper wraps: its hole holds one element or widget, whose root
-// the wrapper's tiles are built down to. A native widget's DOM is placed after
-// the commit, where React drew nothing: there'd be no telling where the
-// component put its children.
+// What a React wrapper wraps (wrappedPart).
 const renderWrapped = (
   draw: NodeDraw,
   wrapper: DecoElt,
   inEditable: boolean,
   ref: (dom: Element | null) => void
 ): ReactElement => {
-  const [child, ...rest] = wrapper.children;
-  if (child === 0) throw new Error("A React wrapper isn't a shape: use createShape");
-  if (rest.length || child === undefined || typeof child == "string")
-    throw new Error("A React wrapper's hole holds one element or widget");
-  if (child instanceof Elt) return renderShape(draw, child, inEditable, undefined, ref);
-  if (!isComponentWidget(child))
-    throw new Error(
-      `A React wrapper can't wrap a native widget: draw ${draw.node.name} with a React widget`
-    );
-  return <WidgetView widget={child} selected={draw.selected} outerRef={ref} />;
+  const child = wrappedPart(wrapper, draw.node, reactWords);
+  return child instanceof Elt ? (
+    renderShape(draw, child, inEditable, undefined, ref)
+  ) : (
+    <WidgetView widget={child} selected={draw.selected} outerRef={ref} />
+  );
 };
-
-// Wordgard draws a node selection as a class on the node's shape: on its outer
-// element (a widget-drawn node gets one around it), or inside a wrapper a point
-// decoration added after it.
-const isSelected = (shape: DecoElt): boolean =>
-  (Attributes.get(shape.attrs, "class") ?? "").split(" ").includes("wg-selected-node") ||
-  shape.children.some((child) => child instanceof Elt && isSelected(child));
 
 type DOMRef = (dom: Element | null) => void;
 
@@ -177,7 +155,7 @@ const draw = (
   const content =
     views && wrapped ? <NodeRootPropsBoundary key="content">{views}</NodeRootPropsBoundary> : views;
   return renderShape(
-    { node, content, selected: isSelected(shape), wrapped },
+    { node, content, selected: shapeSelected(shape), wrapped },
     shape,
     true,
     undefined,

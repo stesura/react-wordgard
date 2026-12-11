@@ -81,6 +81,20 @@ export const listenersOf = <Type extends EditorEvent>(wg: Wordgard, type: Type) 
   return registry[type];
 };
 
+// Puts `listener` before the others (useEditorEventListener). Returns its remover.
+export const addEditorListener = <Type extends EditorEvent>(
+  wg: Wordgard,
+  type: Type,
+  listener: Listener<Type>
+) => {
+  listenersOf(wg, type).unshift(listener);
+  return () => {
+    const listeners = listenersOf(wg, type);
+    const at = listeners.indexOf(listener);
+    if (at >= 0) listeners.splice(at, 1);
+  };
+};
+
 const handler = <Type extends EditorEvent>(type: Type) =>
   Wordgard.domEventHandler(type, (event, wg) => {
     // A copy: a listener may unregister one.

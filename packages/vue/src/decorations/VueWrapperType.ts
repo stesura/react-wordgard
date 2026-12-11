@@ -4,7 +4,7 @@
 import type { Component } from "vue";
 import type { Node as DocNode, Elt } from "wordgard/doc";
 
-import { defineWrapper, idOf } from "@stesura/wordgard-view";
+import { componentRegistry, defineWrapper } from "@stesura/wordgard-view";
 
 /** A Vue wrapper's props, as a shape's. What it wraps is a `WrappedNode`. */
 export type WrapperComponentProps = {
@@ -23,27 +23,15 @@ export type WrapperOptions = {
   element?: string;
 };
 
-const components = new Map<string, Component>();
-
-// By component, then root element, as Vue shapes are.
-const wrappers = new WeakMap<Component, ReturnType<typeof defineWrapper>>();
+const wrappers = componentRegistry<ReturnType<typeof defineWrapper>, Component>(
+  defineWrapper,
+  "Vue wrapper"
+);
 
 /** A wrapper, for `Decoration.Tag.wrapper` and `Decoration.Point.wrapper`. */
 export const createWrapper = (
   component: Component,
   { element = "div" }: WrapperOptions = {}
-): Elt => {
-  let registered = wrappers.get(component);
-  if (!registered) {
-    registered = defineWrapper();
-    components.set(registered.id, component);
-    wrappers.set(component, registered);
-  }
-  return registered.elt(element);
-};
+): Elt => wrappers.register(component, component).elt(element);
 
-export const wrapperComponent = (elt: Elt<unknown>) => {
-  const component = components.get(idOf(elt) ?? "");
-  if (!component) throw new Error("Not a Vue wrapper");
-  return component;
-};
+export const wrapperComponent = (elt: Elt<unknown>) => wrappers.drawOf(elt);

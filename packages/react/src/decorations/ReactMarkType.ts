@@ -13,7 +13,7 @@ import {
 import type { Elt, Mark } from "wordgard/doc";
 
 import { takesRef } from "../helpers/refs.js";
-import { type MarkShape, defineMarkShape, idOf } from "@stesura/wordgard-view";
+import { type MarkShape, componentRegistry, defineMarkShape } from "@stesura/wordgard-view";
 
 /**
  * A React mark's props, for each run of an equal mark: `markProps.mark` is the document's mark.
@@ -43,10 +43,10 @@ type DrawProps = {
   ref: RefCallback<Element>;
 };
 
-const draws = new Map<string, (props: DrawProps) => ReactElement>();
-
-// By component, then root element, as React shapes are.
-const marks = new WeakMap<object, ReturnType<typeof defineMarkShape>>();
+const marks = componentRegistry<
+  ReturnType<typeof defineMarkShape>,
+  (props: DrawProps) => ReactElement
+>(defineMarkShape, "React mark");
 
 /**
  * A mark's shape, for `Decoration.Mark.shape(MarkType, shape)` or a mark type's own `shape`.
@@ -54,25 +54,16 @@ const marks = new WeakMap<object, ReturnType<typeof defineMarkShape>>();
 export const createMarkShape = <E extends Element = HTMLElement>(
   component: ComponentType<MarkComponentProps<E>>,
   { element = "span" }: MarkShapeOptions = {}
-): MarkShape => {
-  let registered = marks.get(component);
-  if (!registered) {
-    registered = defineMarkShape();
-    draws.set(registered.id, ({ attrs, markProps, children, ref }) =>
+): MarkShape =>
+  marks
+    .register(component, ({ attrs, markProps, children, ref }) =>
       createElement(component, {
         ...attrs,
         ref: takesRef(component) ? ref : undefined,
         markProps,
         children,
       })
-    );
-    marks.set(component, registered);
-  }
-  return registered.shape(element);
-};
+    )
+    .shape(element);
 
-export const drawMark = (elt: Elt<unknown>, props: DrawProps) => {
-  const draw = draws.get(idOf(elt) ?? "");
-  if (!draw) throw new Error("Not a React mark");
-  return draw(props);
-};
+export const drawMark = (elt: Elt<unknown>, props: DrawProps) => marks.drawOf(elt)(props);

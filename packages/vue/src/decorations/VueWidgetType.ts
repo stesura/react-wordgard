@@ -4,7 +4,7 @@
 import { type Component, h } from "vue";
 import type { Widget } from "wordgard/editor";
 
-import { defineWidgetType } from "@stesura/wordgard-view";
+import { widgetRegistry } from "@stesura/wordgard-view";
 
 /** A Vue widget's props, besides the attributes of a node it draws, which fall through. */
 export type WidgetComponentProps<Param> = {
@@ -22,33 +22,28 @@ export type WidgetTypeSpec<Param> = Omit<Widget.Spec<Param>, "render"> & {
   element?: string;
 };
 
-const components = new WeakMap<Widget.Type<unknown>, { component: Component; element: string }>();
+const widgets = widgetRegistry<Component>();
 
-// Widget.define needs a `render`, which VueWordgard never calls: only plain
-// Wordgard, given a Vue widget, draws this.
-const placeholder = () => document.createElement("span");
+const define = <Param>({
+  component,
+  element,
+  ...spec
+}: WidgetTypeSpec<Param> & Partial<Pick<Widget.Spec<Param>, "render">>): Widget.Type<Param> =>
+  widgets.define(spec, () => component, element);
 
 /** A widget type whose widgets, `type.of(value)`, the component draws. */
-export const createWidgetType = <Param>(spec: WidgetTypeSpec<Param>): Widget.Type<Param> =>
-  createWidgetTypeWithRender({ ...spec, render: placeholder });
+export const createWidgetType: <Param>(spec: WidgetTypeSpec<Param>) => Widget.Type<Param> = define;
 
-// For the tests comparing VueWordgard with plain Wordgard, which draws
-// `render`.
-export const createWidgetTypeWithRender = <Param>({
-  component,
-  element = "span",
-  ...spec
-}: WidgetTypeSpec<Param> & Pick<Widget.Spec<Param>, "render">): Widget.Type<Param> => {
-  const type = defineWidgetType<Param>(spec);
-  components.set(type, { component, element });
-  return type;
-};
+// For the tests comparing the view with plain Wordgard, which draws `render`.
+export const createWidgetTypeWithRender: <Param>(
+  spec: WidgetTypeSpec<Param> & Pick<Widget.Spec<Param>, "render">
+) => Widget.Type<Param> = define;
 
 // The widget's component, with `attrs` for its root.
 export const drawWidget = (widget: Widget, attrs: Record<string, string>) => {
-  const found = components.get(widget.type);
-  return found ? h(found.component, { ...attrs, value: widget.value }) : null;
+  const component = widgets.drawOf(widget);
+  return component ? h(component, { ...attrs, value: widget.value }) : null;
 };
 
 // The root a Vue widget's DecorationRoot draws.
-export const widgetElement = (widget: Widget) => components.get(widget.type)?.element ?? "span";
+export const widgetElement = widgets.elementOf;

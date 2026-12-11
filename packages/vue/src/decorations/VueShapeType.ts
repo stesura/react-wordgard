@@ -4,7 +4,7 @@
 import type { Component } from "vue";
 import type { Node as DocNode, Elt } from "wordgard/doc";
 
-import { type ComponentShape, defineShape, idOf } from "@stesura/wordgard-view";
+import { type ComponentShape, componentRegistry, defineShape } from "@stesura/wordgard-view";
 
 /**
  * A Vue shape's props, besides Wordgard's attributes, which fall through to its root: the node,
@@ -24,28 +24,17 @@ export type ShapeComponentProps = {
  */
 export type VueShape = ComponentShape;
 
-const components = new Map<string, Component>();
-
-// By component: calling createShape again with one gives the same shape, so
-// Wordgard sees no configuration change and the registry doesn't grow.
-const shapes = new WeakMap<Component, VueShape>();
+const shapes = componentRegistry<ReturnType<typeof defineShape>, Component>(
+  defineShape,
+  "Vue shape"
+);
 
 /**
  * A node's shape, for `Decoration.Tag.shape(NodeType, shape)`. `shape.of(element)` is the shape
  * with another root element, also for `Decoration.Point.shape`. The component declares the
  * `nodeProps` prop.
  */
-export const createShape = (component: Component): VueShape => {
-  const found = shapes.get(component);
-  if (found) return found;
-  const { id, shape } = defineShape();
-  components.set(id, component);
-  shapes.set(component, shape);
-  return shape;
-};
+export const createShape = (component: Component): VueShape =>
+  shapes.register(component, component).shape;
 
-export const shapeComponent = (elt: Elt<unknown>) => {
-  const component = components.get(idOf(elt) ?? "");
-  if (!component) throw new Error("Not a Vue shape");
-  return component;
-};
+export const shapeComponent = (elt: Elt<unknown>) => shapes.drawOf(elt);

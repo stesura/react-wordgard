@@ -15,26 +15,24 @@ import {
   onUnmounted,
   shallowRef,
 } from "vue";
-import { Attributes, Elt, type Node } from "wordgard/doc";
+import { Elt, type Node } from "wordgard/doc";
 
 import {
   type ChildView,
   type DecoElt,
   type NodeCell,
   type NodeView,
-  attributedWidget,
+  attrsToRecord,
   drawnRoot,
-  isComponentShape,
   isComponentWidget,
-  isComponentWrapper,
   localTagName,
   nodePos,
-  shapeAttributes,
-  uneditable,
+  shapePart,
+  shapeSelected,
   viewRoot,
+  wrappedPart,
 } from "@stesura/wordgard-view";
 import { NodeWrappersKey } from "../../contexts/EditorContext.js";
-import { decorationProps, eltProps } from "../../helpers/props.js";
 import { type DOMRef, withRef } from "../../helpers/refs.js";
 import { updateInFlush } from "../../sync.js";
 import { vueWords } from "../../words.js";
@@ -69,22 +67,15 @@ const renderShape = (
   root = false
 ): VNode => {
   const { node, selected } = draw;
-  const widget = attributedWidget(shape);
-  if (widget) {
-    const attrs = shapeAttributes(uneditable(shape, inEditable).shape);
+  const part = shapePart(shape, inEditable, vueWords);
+  if (part.kind == "widget") {
+    const { widget, attrs } = part;
     return h(WidgetView, { key, widget, attrs, selected, outerRef: ref });
   }
-  const { shape: elt, inEditable: inner } = uneditable(shape, inEditable);
-  // Wordgard fills a wrapper's hole with what it wraps, which a Vue shape
-  // would drop.
-  if (
-    isComponentShape(elt) &&
-    (elt.children.length > 1 || elt.children.some((child) => child !== 0))
-  )
-    throw new Error("A Vue shape can't wrap: use createWrapper");
-  if (isComponentShape(elt))
+  const { elt, inEditable: inner } = part;
+  if (part.kind == "shape")
     return h(ShapeView, { key, elt, node, content: draw.views, selected, outerRef: ref });
-  if (isComponentWrapper(elt)) {
+  if (part.kind == "wrapper") {
     // Drawn in the wrapper's own render, which can put it elsewhere: the
     // content's vnodes are made anew.
     const fresh = { ...draw, content: draw.fresh };
@@ -99,40 +90,26 @@ const renderShape = (
     else if (isComponentWidget(child))
       children.push(h(WidgetView, { key: i, widget: child, selected }));
   });
-  // A wrapped node's root merges its `class` and `style` with its wrappers'.
-  const props = root && draw.wrapped ? decorationProps(elt.attrs) : eltProps(elt.attrs);
+  // Vue sets some props as DOM properties (`src`, `width`): `^` sets the
+  // attribute, as Wordgard does. A wrapped node's root takes plain names, so
+  // Vue merges its `class` and `style` with its wrappers' fallthrough ones.
+  const props = root && draw.wrapped ? attrsToRecord(elt.attrs) : attrsToRecord(elt.attrs, "^");
   const vnode = h(localTagName(elt.tagName), { key, ...props }, children);
   return ref ? withRef(vnode, ref) : vnode;
 };
 
-// What a Vue wrapper wraps: its hole holds one element or widget, whose root
-// the wrapper's tiles are built down to. A native widget's DOM is placed after
-// the commit, where Vue drew nothing: there'd be no telling where the
-// component put its WrappedNode.
+// What a Vue wrapper wraps (wrappedPart).
 const renderWrapped = (
   draw: NodeDraw,
   wrapper: DecoElt,
   inEditable: boolean,
   ref: DOMRef
 ): VNode => {
-  const [child, ...rest] = wrapper.children;
-  if (child === 0) throw new Error("A Vue wrapper isn't a shape: use createShape");
-  if (rest.length || child === undefined || typeof child == "string")
-    throw new Error("A Vue wrapper's hole holds one element or widget");
-  if (child instanceof Elt) return renderShape(draw, child, inEditable, undefined, ref);
-  if (!isComponentWidget(child))
-    throw new Error(
-      `A Vue wrapper can't wrap a native widget: draw ${draw.node.name} with a Vue widget`
-    );
-  return h(WidgetView, { widget: child, selected: draw.selected, outerRef: ref });
+  const child = wrappedPart(wrapper, draw.node, vueWords);
+  return child instanceof Elt
+    ? renderShape(draw, child, inEditable, undefined, ref)
+    : h(WidgetView, { widget: child, selected: draw.selected, outerRef: ref });
 };
-
-// Wordgard draws a node selection as a class on the node's shape: on its outer
-// element (a widget-drawn node gets one around it), or inside a wrapper a point
-// decoration added after it.
-const isSelected = (shape: DecoElt): boolean =>
-  (Attributes.get(shape.attrs, "class") ?? "").split(" ").includes("wg-selected-node") ||
-  shape.children.some((child) => child instanceof Elt && isSelected(child));
 
 // `widgetRef` gets the root of a node drawn as a Vue widget, `ref` any other.
 // Only element shapes and Vue widgets get a DefaultNodeView (ChildNodeViews).
@@ -146,7 +123,7 @@ const drawView = (
 ): VNode => {
   if (!(shape instanceof Elt)) return h(WidgetView, { widget: shape, outerRef: widgetRef });
   const views = node.isPlot ? children : null;
-  const draw = { node, views, content, fresh, selected: isSelected(shape), wrapped };
+  const draw = { node, views, content, fresh, selected: shapeSelected(shape), wrapped };
   return renderShape(draw, shape, true, undefined, ref, true);
 };
 

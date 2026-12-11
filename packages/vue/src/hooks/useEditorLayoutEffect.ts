@@ -1,15 +1,10 @@
 // Adapted from react-wordgard's useEditorLayoutEffect for Vue. Setup runs once, so `read` and
 // `write` read the component's state as it is when they run: no latest-value ref. Registered before
 // mounting, in the patch: a document WordgardDoc mounts runs its `onMounted` a tick later.
-import type { Wordgard } from "wordgard/editor";
-
+import { type EditorLayoutEffect, addLayoutEffect } from "@stesura/wordgard-view";
 import { followEditor, useEditorSource } from "../contexts/EditorContext.js";
 
-/** The `read` and `write` pair `useEditorLayoutEffect` takes. */
-export type EditorLayoutEffect<T> = {
-  read: (wg: Wordgard) => T | undefined;
-  write: (value: T, wg: Wordgard) => void;
-};
+export type { EditorLayoutEffect };
 
 /**
  * Runs inside every editor update, without rendering: `read` in Wordgard's read phase, then `write`
@@ -19,19 +14,9 @@ export type EditorLayoutEffect<T> = {
  * scheduled, which spares Wordgard measuring again. Reads run in the order the effects were
  * registered. Under a `WordgardScope`, it moves to the editor the scope gives.
  */
-export const useEditorLayoutEffect = <T>({ read, write }: EditorLayoutEffect<T>) =>
+export const useEditorLayoutEffect = <T>(effect: EditorLayoutEffect<T>) =>
   followEditor(
     useEditorSource("useEditorLayoutEffect"),
-    ({ wg, measures, requestMeasure }) => {
-      const entry = () => {
-        const value = read(wg);
-        return value === undefined ? null : () => write(value, wg);
-      };
-      measures.add(entry);
-      requestMeasure();
-      return () => {
-        measures.delete(entry);
-      };
-    },
+    (editor) => addLayoutEffect(editor, () => effect),
     true
   );

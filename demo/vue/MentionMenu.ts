@@ -2,23 +2,10 @@
 // Typing `@` and a name lists the matching people; arrows move, Enter or a click inserts, Escape
 // dismisses.
 import { computed, defineComponent, ref } from "vue";
-import { Leaf, Slice } from "wordgard/doc";
-import type { GardState } from "wordgard/state";
 
-import { Mention, people } from "../schema.js";
 import { useEditorEventListener, useEditorState, useWordgard } from "@stesura/vue-wordgard";
+import { insertMention, matchesOf, trigger, triggerAt } from "../mentions.js";
 import { useFloatingAt } from "./useFloatingAt.js";
-
-// Where the `@` is and what follows it, as "from:query", compared by value.
-const trigger = (state: GardState) => {
-  if (!state.selection.isCursor) return null;
-  const { head } = state.sel;
-  const textblock = head.textblockParent;
-  if (!textblock || !state.schema.has(Mention)) return null;
-  const before = Slice.get(state.doc, textblock.start, head.pos).textContent({ leafText: " " });
-  const query = /(?:^|\s)@(\w*)$/.exec(before)?.[1];
-  return query == null ? null : `${head.pos - query.length - 1}:${query}`;
-};
 
 export const MentionMenu = defineComponent({
   setup() {
@@ -28,12 +15,8 @@ export const MentionMenu = defineComponent({
     const dismissed = ref<string | null>(null);
     const index = ref(0);
 
-    const at = computed(() => (found.value ? Number(found.value.split(":")[0]) : null));
-    const matches = computed(() => {
-      if (!found.value) return [];
-      const query = found.value.slice(found.value.indexOf(":") + 1).toLowerCase();
-      return Object.entries(people).filter(([, { name }]) => name.toLowerCase().includes(query));
-    });
+    const at = computed(() => triggerAt(found.value));
+    const matches = computed(() => matchesOf(found.value));
     const open = computed(
       () => found.value != null && found.value != dismissed.value && matches.value.length > 0
     );
@@ -42,16 +25,8 @@ export const MentionMenu = defineComponent({
 
     const insert = (id: string) => {
       if (at.value == null) return;
-      wg.dispatch({
-        changes: {
-          from: at.value,
-          to: wg.state.selection.from,
-          insert: [Mention.of(id), Leaf.Text.of(" ")],
-        },
-        userEvent: "input.mention",
-      });
+      insertMention(wg, at.value, id);
       index.value = 0;
-      wg.focus();
     };
 
     useEditorEventListener("keydown", (_wg, event) => {

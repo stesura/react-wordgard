@@ -25,6 +25,35 @@ export const defineWidgetType = <Param>({
   return type;
 };
 
+// Widget.define needs a `render`, which a renderer never calls: only plain
+// Wordgard, given a component widget, draws this.
+const placeholder = () => document.createElement("span");
+
+// What every renderer's createWidgetType keeps: each type's draw (its
+// component) and the root element its DecorationRoot draws. `render` is for
+// the tests comparing a renderer with plain Wordgard.
+export const widgetRegistry = <Draw>() => {
+  const types = new WeakMap<Widget.Type<unknown>, { draw: Draw; element: string }>();
+  return {
+    define: <Param>(
+      {
+        render = placeholder,
+        ...spec
+      }: Omit<Widget.Spec<Param>, "render"> & {
+        render?: Widget.Spec<Param>["render"];
+      },
+      draw: (type: Widget.Type<Param>) => Draw,
+      element = "span"
+    ): Widget.Type<Param> => {
+      const type = defineWidgetType<Param>({ ...spec, render });
+      types.set(type, { draw: draw(type), element });
+      return type;
+    },
+    drawOf: (widget: Widget) => types.get(widget.type)?.draw ?? null,
+    elementOf: (widget: Widget) => types.get(widget.type)?.element ?? "span",
+  };
+};
+
 export const isComponentWidget = (widget: Widget) => drawn.has(widget.type);
 
 // Wordgard adds attributes to a widget-drawn node by wrapping the widget in an

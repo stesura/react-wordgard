@@ -4,15 +4,11 @@
 // measure again within the flush, so pagination settles there. Writes into the document's own DOM
 // are foreign edits to Wordgard: write inside widgets, outside the editor, or through decorations.
 import { useLayoutEffect, useRef } from "react";
-import type { Wordgard } from "wordgard/editor";
 
+import { type EditorLayoutEffect, addLayoutEffect } from "@stesura/wordgard-view";
 import { useEditorContext } from "../contexts/EditorContext.js";
 
-/** The `read` and `write` pair `useEditorLayoutEffect` takes. */
-export type EditorLayoutEffect<T> = {
-  read: (wg: Wordgard) => T | undefined;
-  write: (value: T, wg: Wordgard) => void;
-};
+export type { EditorLayoutEffect };
 
 /**
  * Runs inside every editor update, without re-rendering: `read` in Wordgard's read phase, then
@@ -23,21 +19,10 @@ export type EditorLayoutEffect<T> = {
  * registered.
  */
 export const useEditorLayoutEffect = <T>(measure: EditorLayoutEffect<T>) => {
-  const { wg, measures, requestMeasure } = useEditorContext();
+  const editor = useEditorContext();
   const latest = useRef(measure);
   useLayoutEffect(() => {
     latest.current = measure;
   });
-  useLayoutEffect(() => {
-    const entry = () => {
-      const { read, write } = latest.current;
-      const value = read(wg);
-      return value === undefined ? null : () => write(value, wg);
-    };
-    measures.add(entry);
-    requestMeasure();
-    return () => {
-      measures.delete(entry);
-    };
-  }, [wg, measures, requestMeasure]);
+  useLayoutEffect(() => addLayoutEffect(editor, () => latest.current), [editor]);
 };

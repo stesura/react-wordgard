@@ -76,6 +76,30 @@ export type EditorValue = {
   readonly requestMeasure: () => void;
 };
 
+/** The `read` and `write` pair `useEditorLayoutEffect` takes. */
+export type EditorLayoutEffect<T> = {
+  read: (wg: Wordgard) => T | undefined;
+  write: (value: T, wg: Wordgard) => void;
+};
+
+// Registers useEditorLayoutEffect's pair, read anew each time it runs (React
+// passes its latest), and asks for a measure. Returns its remover.
+export const addLayoutEffect = <T>(
+  { wg, measures, requestMeasure }: EditorValue,
+  effect: () => EditorLayoutEffect<T>
+) => {
+  const measure: Measure = () => {
+    const { read, write } = effect();
+    const value = read(wg);
+    return value === undefined ? null : () => write(value, wg);
+  };
+  measures.add(measure);
+  requestMeasure();
+  return () => {
+    measures.delete(measure);
+  };
+};
+
 // What the bridge drives: the doc tile publishes and schedules the measures,
 // ReactWordgard marks its flush and runs the effects after it, WordgardDoc
 // asks for them once the editor is in the page. `batch`, its renderer's (set
