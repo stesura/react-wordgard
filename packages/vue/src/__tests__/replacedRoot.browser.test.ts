@@ -5,7 +5,7 @@
 import { defineComponent, nextTick, ref } from "vue";
 import { Decoration, type Wordgard } from "wordgard/editor";
 import { basicSchema, blockquote } from "wordgard/schema";
-import type { GardState } from "wordgard/state";
+import { GardState, Transaction } from "wordgard/state";
 import { Blockquote } from "wordgard/types";
 
 import { drawn, flushKeeps, textIn, typeInto } from "../../../../test/editing.js";
@@ -78,6 +78,32 @@ const Badge = createWidgetType<null>({
   }),
 });
 
+// A widget drawn from a field, so a dispatch replaces it (another value) without remounting it.
+const Counted = createWidgetType<number>({
+  eq: (a, b) => a == b,
+  component: defineComponent({
+    props: ["value"],
+    setup() {
+      const key = ref(initial.key);
+      swaps.push(async (next) => {
+        key.value = next;
+        await nextTick();
+      });
+      return { key };
+    },
+    template: `<i :key="key" class="badge" :data-key="key" :data-value="value" />`,
+  }),
+});
+
+const count = Transaction.Effect.define<number>();
+const counter = GardState.Field.define<number>({
+  create: () => 0,
+  update: (value, tr) => {
+    for (const effect of tr.effects) if (effect.is(count)) value = effect.value;
+    return value;
+  },
+});
+
 describe("A Vue shape replacing its root on its own", () => {
   it("has a widget's tile rebuilt over the new root", async () => {
     const parent = document.body.appendChild(document.createElement("div"));
@@ -113,6 +139,35 @@ describe("A Vue shape replacing its root on its own", () => {
     typeInto(wg, textIn(wg, ".body p"), 1, "x");
     wg.flush();
     expect(wg.state.doc.textContent()).toBe("a\nbxc");
+    expect(drawn(wg)).toEqual(fresh(wg, 1));
+  });
+
+  // Its parent drew it again without the root's ref (rootRef): the new root
+  // still has its tile rebuilt, and isn't put back by the next flush.
+  it("has a widget's tile rebuilt over the new root after its parent drew it again", async () => {
+    const parent = document.body.appendChild(document.createElement("div"));
+    const wg = VueWordgard.create({
+      doc: "<p>abc</p>",
+      config: [
+        basicSchema(),
+        counter,
+        Decoration.Point.source.of((state) =>
+          Decoration.Point.set([[Decoration.Point.widget(Counted.of(state.field(counter))), 2]])
+        ),
+      ],
+      parent,
+    });
+    wg.flush();
+    editors.push(wg);
+    wg.dispatch({ effects: count.of(1) });
+    wg.flush();
+    expect(swaps).toHaveLength(1);
+    await swaps[0]?.(1);
+    await Promise.resolve();
+    wg.dispatch({ selection: { anchor: 1 } });
+    wg.flush();
+    expect(wg.contentDOM.querySelector(".badge")?.getAttribute("data-key")).toBe("1");
+    expect(flushKeeps(wg)).toBe(true);
     expect(drawn(wg)).toEqual(fresh(wg, 1));
   });
 });

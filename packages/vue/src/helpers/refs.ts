@@ -3,7 +3,15 @@
 // `onMounted` or a post watcher: too late for the tiles. A directive's `created`, `beforeUpdate`
 // and `beforeUnmount` hooks run in the patch itself. On a component, Vue gives it to the
 // component's root element.
-import type { ComponentInternalInstance, DirectiveBinding, ObjectDirective, VNode } from "vue";
+import {
+  type ComponentInternalInstance,
+  type DirectiveBinding,
+  type ObjectDirective,
+  type VNode,
+  onBeforeUpdate,
+  onMounted,
+  onUpdated,
+} from "vue";
 
 export type DOMRef = (dom: Element | null) => void;
 
@@ -53,8 +61,23 @@ export const withRef = <T extends VNode>(vnode: T, ref: DOMRef): T => {
 // only when it mounts, or draws another component or root element (a cell
 // becoming a header, `td` to `th`). Vue renders a component again whenever its
 // parent does while its vnode has a directive; without one, it doesn't when
-// its props hold. Between those, the root is the component's for good.
+// its props hold. But a component's render gives its root the directives of
+// the vnode its parent last drew (`instance.vnode`): drawn since without the
+// ref, a root it replaces from its own state would get none, and Wordgard put
+// the old one back. So the ref goes back on that vnode before each of its
+// renders, after the parent's patch has decided whether it renders.
 export const rootRef = (instance: ComponentInternalInstance, ref: DOMRef) => {
+  const kept = new WeakSet<ComponentInternalInstance>();
+  const keep = () => {
+    const child = instance.subTree.component;
+    if (!child || kept.has(child)) return;
+    kept.add(child);
+    onBeforeUpdate(() => {
+      if (!child.vnode.dirs?.some((binding) => binding.value == ref)) withRef(child.vnode, ref);
+    }, child);
+  };
+  onMounted(keep);
+  onUpdated(keep);
   let drawn: { component: unknown; tag: string } | null = null;
   return <T extends VNode>(vnode: T, tag: string): T => {
     if (instance.isMounted && drawn?.component == vnode.type && drawn.tag == tag) return vnode;
