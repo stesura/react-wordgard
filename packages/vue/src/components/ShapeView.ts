@@ -2,24 +2,19 @@
 // attributes falling through to its root. Its content goes to NodeContent, which re-renders alone
 // when only the content changed. Its own commits are sorted out of Wordgard's DOM observer
 // (`sortRecords`).
-import { computed, defineComponent, getCurrentInstance, h, provide, shallowRef } from "vue";
+import { defineComponent, h, shallowRef } from "vue";
 import type { Node } from "wordgard/doc";
 
 import {
   type ChildView,
   type DecoElt,
   attrsToRecord,
-  createDecorationHandlers,
   createShapeHandle,
-  decorationRoot,
-  nodePos,
   shapeAttributes,
 } from "@stesura/wordgard-view";
-import { ContentKey, WrappedKey } from "../contexts/ContentContext.js";
-import { DecorationKey, DecorationRootKey } from "../contexts/DecorationContext.js";
 import { shapeComponent } from "../decorations/VueShapeType.js";
-import { type DOMRef, forwardTo, mergeRefs, rootRef } from "../helpers/refs.js";
-import { vueWords } from "../words.js";
+import type { DOMRef } from "../helpers/refs.js";
+import { setupNodeDecoration } from "./nodeDecoration.js";
 
 type Props = {
   elt: DecoElt;
@@ -33,24 +28,13 @@ type Props = {
 
 export const ShapeView = defineComponent(
   (props: Props) => {
-    const instance = getCurrentInstance();
-    if (!instance) throw new Error("No component instance");
     const { handle, ref, contentDOMRef } = createShapeHandle();
-    const handlers = createDecorationHandlers(nodePos(handle, vueWords.name));
     const views = shallowRef(props.content);
-    provide(DecorationKey, { handlers, selected: computed(() => props.selected) });
-    provide(DecorationRootKey, { tagName: () => props.elt.tagName });
-    provide(ContentKey, { views, ref: contentDOMRef });
-    provide(WrappedKey, null);
-    const root = mergeRefs(
-      ref,
-      decorationRoot(handlers),
-      forwardTo(() => props.outerRef)
+    const { nodeProps, attach } = setupNodeDecoration(
+      props,
+      { handle, ref },
+      { content: { views, ref: contentDOMRef } }
     );
-    // The same object while the node is: the component renders again only
-    // when its node or attributes changed.
-    const nodeProps = computed(() => ({ node: props.node, getPos: handlers.getPos }));
-    const attach = rootRef(instance, root);
     return () => {
       const { elt } = props;
       handle.atom = !elt.hasContent;

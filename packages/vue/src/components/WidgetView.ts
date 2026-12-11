@@ -1,6 +1,6 @@
 // Adapted from react-wordgard's WidgetView for Vue. While the widget is `eq` the one drawn, the
 // component gets the same value, so it keeps its DOM, as Wordgard keeps an equal widget's.
-import { computed, defineComponent, getCurrentInstance, provide } from "vue";
+import { computed, defineComponent, getCurrentInstance } from "vue";
 import type { Widget } from "wordgard/editor";
 
 import {
@@ -11,8 +11,7 @@ import {
   rootReplaced,
   widgetRoot,
 } from "@stesura/wordgard-view";
-import { ContentKey, WrappedKey } from "../contexts/ContentContext.js";
-import { DecorationKey, DecorationRootKey } from "../contexts/DecorationContext.js";
+import { provideDecoration } from "../contexts/provideDecoration.js";
 import { drawWidget, widgetElement } from "../decorations/VueWidgetType.js";
 import { type DOMRef, forwardTo, mergeRefs, rootRef } from "../helpers/refs.js";
 
@@ -39,10 +38,9 @@ export const WidgetView = defineComponent(
       return tile.posBefore;
     });
     let drawn = props.widget;
-    provide(DecorationKey, { handlers, selected: computed(() => !!props.selected) });
-    provide(DecorationRootKey, { tagName: () => widgetElement(drawn) });
-    provide(ContentKey, null);
-    provide(WrappedKey, null);
+    provideDecoration({ handlers, selected: computed(() => !!props.selected) }, () =>
+      widgetElement(drawn)
+    );
     const ref = mergeRefs(
       (dom) => {
         // Kept through a detach, to tell a root the component replaced.

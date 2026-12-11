@@ -5,12 +5,10 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { gunzipSync } from "node:zlib";
+import { join } from "node:path";
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const packages = ["core", "react", "vue", "svelte"].map((dir) => join(root, "packages", dir));
+import { packages } from "./packages.js";
+import { gunzipSync } from "node:zlib";
 
 // npm's own script run with Node, as release.js does: on Windows the npm command is npm.cmd.
 const npmCli = process.env.npm_execpath;

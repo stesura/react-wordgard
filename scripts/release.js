@@ -10,13 +10,11 @@
 //                                          demo deployed
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { fileURLToPath } from "node:url";
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-// In publishing order: the views depend on the core.
-const packages = ["core", "react", "vue", "svelte"].map((dir) => join(root, "packages", dir));
+import { packages, root } from "./packages.js";
+
 const changelogOf = (dir) => join(dir, "CHANGELOG.md");
 const core = "@stesura/wordgard-view";
 const branch = "master";
