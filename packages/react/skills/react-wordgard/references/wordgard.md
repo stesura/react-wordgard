@@ -41,7 +41,13 @@ One package, `wordgard`, in submodules:
   `nodesBetween` (return `false` to skip a node's content), `doc.nodeAt(pos)`, `doc.plotAt(pos)`,
   `doc.resolve(pos)` (a `Pos`, ProseMirror's `ResolvedPos`), `plot.textContent({ blockSeparator })`.
 - **Types are objects, not names.** Import them (`Heading`, `Paragraph` from `wordgard/types`) and
-  compare with `node.type == Heading` or `node.is(Heading)`; names are for JSON and debugging.
+  compare with `node.type == Heading`, or `node.tag.is(Heading)` to narrow; names are for JSON and
+  debugging. `node.is(T)` works on leaves and tags only: on a plot it is always `false`.
+- **`node.tag` is the leaf itself on a leaf**, so `node.tag.param` and `node.tag.mark(T)` read any
+  node: no `node instanceof Plot ? node.tag : node`. `node.marks` reads a plot's tag's marks too.
+- **Equality is `eq`.** `node.eq(other)` compares type, parameter (by structure), marks and, for a
+  plot, content; `Mark.sameSet(a, b)` two mark sets, `mark.eq(other)` two marks. Compare a tag to a
+  tag: `plot.tag.eq(plot)` is always `false`.
 
 ### Defining types
 
@@ -180,7 +186,18 @@ export const examples = (wg: Wordgard, pos: number, node: Node, target: number) 
 - **Positions in one spec all count in the original document**: don't adjust the later ones for
   the earlier changes, as with ProseMirror's step-by-step mapping.
 - **Refer to types by object.** `node.type.name == "heading"` breaks when the name differs and
-  can't tell two types with one name apart.
+  can't tell two types with one name apart. Sets of types hold the types (`new Set([Strong, Em])`,
+  `set.has(mark.type)`), not their names.
+- **`node.is(Heading)` on a plot is `false`**, whatever the plot: `node.type == Heading`, or
+  `node.tag.is(Heading)`.
+- **Don't compare nodes, tags or marks by their JSON.** `JSON.stringify(a.toJSON()) ==
+  JSON.stringify(b.toJSON())` is sensitive to key order, drops `undefined` keys and keys marks by
+  name; `a.eq(b)`, `Mark.sameSet` and `mark.eq` don't. JSON stays for keys (a `Map`, a diff),
+  export and storage.
+- **Use the walks Wordgard has** before counting positions by hand: `iterate` (return `false` to
+  skip a node's content), `nodeAt`, `resolve` and the `Pos` it returns (`pos.parent`, `index`).
+  A mark set has its own operations: `T.isInSet(marks)`, `T.removeFromSet(marks)`,
+  `mark.addToSet(marks)`, `mark.isInSet(marks)`.
 - **Don't read layout right after `dispatch`** without letting the editor flush; and never
   dispatch from inside an update (a plugin's `update`, a field's `update`).
 - **Point and range sources run on every update**: computing a big set there costs every
