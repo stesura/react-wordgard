@@ -23,6 +23,65 @@ export const addFreshKeys = (keys: ReactKeys, plot: Plot) => {
   for (const child of plot.content) if (child.isPlot) addFreshKeys(keys, child);
 };
 
+// An old child of a plot's changed middle, with its key and where it started.
+type Old = { key: string; node: Node; start: number };
+
+// The old middle's children whose start survived, by where it went; those of
+// replaced ranges by identity, for a node moved within this plot, and the
+// leaves among them by where a retag put them. `start` is where `from` was.
+const indexOld = (
+  changes: readonly number[],
+  children: readonly Node[],
+  oldKeys: readonly string[],
+  { from, to, start }: { from: number; to: number; start: number }
+) => {
+  const found = new Map<number, Old>();
+  const byNode = new Map<Node, Old[]>();
+  const retagged = new Map<number, Old>();
+  for (let i = from, pos = start; i < to; i++) {
+    const node = children[i];
+    if (!node) continue;
+    const key = oldKeys[i];
+    if (key && !node.isText) {
+      const old = { key, node, start: pos };
+      const mapped = mapNodePos(changes, pos, node.isLeaf);
+      if (mapped && !mapped.retagged) found.set(mapped.pos, old);
+      else {
+        byNode.set(node, [...(byNode.get(node) ?? []), old]);
+        if (mapped) retagged.set(mapped.pos, old);
+      }
+    }
+    pos += node.length;
+  }
+  return { found, byNode, retagged };
+};
+
+// Each old key goes once: first to its node where it's still there (moved),
+// by index from `from`.
+const claimMoved = (
+  children: readonly Node[],
+  [from, to]: readonly [number, number],
+  byNode: Map<Node, Old[]>,
+  claimed: Set<Old>
+) => {
+  const moved: (Old | undefined)[] = [];
+  for (let i = from; i < to; i++) {
+    const child = children[i];
+    const old =
+      child && !child.isText ? byNode.get(child)?.find((old) => !claimed.has(old)) : undefined;
+    if (old) claimed.add(old);
+    moved.push(old);
+  }
+  return moved;
+};
+
+// A child of an unchanged end keeps its key; one without gets fresh keys.
+const endKey = (keys: ReactKeys, child: Node, key: string | undefined) => {
+  if (key !== undefined) return key;
+  if (child.isPlot) addFreshKeys(keys, child);
+  return child.isText ? "" : createNodeKey();
+};
+
 // Carries keys from `oldDoc` to `newDoc` through `changes` (the sections
 // DocTile.update receives), as react-prosemirror maps them through a
 // transaction's steps: a node whose start survives keeps its key, as does a
@@ -51,48 +110,26 @@ export const mapKeys = (
     // mustn't allocate per block.
     let headSize = 0;
     for (let i = 0; i < head; i++) headSize += before[i]?.length ?? 0;
-    // Old children whose start survived, by where it went; those of replaced
-    // ranges by identity, for a node moved within this plot, and the leaves
-    // among them by where a retag put them.
-    type Old = { key: string; node: Node; start: number };
-    const found = new Map<number, Old>();
-    const byNode = new Map<Node, Old[]>();
-    const retagged = new Map<number, Old>();
-    for (let i = head, pos = oldStart + headSize; i < oldTail; i++) {
-      const node = before[i];
-      if (!node) continue;
-      const key = oldKeys[i];
-      if (key && !node.isText) {
-        const old = { key, node, start: pos };
-        const mapped = mapNodePos(changes, pos, node.isLeaf);
-        if (mapped && !mapped.retagged) found.set(mapped.pos, old);
-        else {
-          byNode.set(node, [...(byNode.get(node) ?? []), old]);
-          if (mapped) retagged.set(mapped.pos, old);
-        }
-      }
-      pos += node.length;
-    }
-    // Each old key goes once: to its node where it's still there (moved),
-    // else to what a retag put in its place, if of its type.
+    const { found, byNode, retagged } = indexOld(changes, before, oldKeys, {
+      from: head,
+      to: oldTail,
+      start: oldStart + headSize,
+    });
     const claimed = new Set<Old>();
-    const moved: (Old | undefined)[] = [];
-    for (let i = head; i < newTail; i++) {
-      const child = after[i];
-      const old =
-        child && !child.isText ? byNode.get(child)?.find((old) => !claimed.has(old)) : undefined;
-      if (old) claimed.add(old);
-      moved.push(old);
-    }
-    const same = (child: Node, key: string | undefined) => {
-      if (key !== undefined) return key;
-      if (child.isPlot) addFreshKeys(keys, child);
-      return child.isText ? "" : createNodeKey();
+    const moved = claimMoved(after, [head, newTail], byNode, claimed);
+    // Else to what a retag put in its place, if of its type.
+    const keptAt = (start: number, child: Node, movedHere: Old | undefined) => {
+      const kept = found.get(start) ?? movedHere;
+      if (kept) return kept;
+      const retag = retagged.get(start);
+      if (!retag || claimed.has(retag) || retag.node.type != child.type) return undefined;
+      claimed.add(retag);
+      return retag;
     };
     const newKeys: string[] = [];
     for (let i = 0; i < head; i++) {
       const child = after[i];
-      if (child) newKeys.push(same(child, oldKeys[i]));
+      if (child) newKeys.push(endKey(keys, child, oldKeys[i]));
     }
     for (let i = head, pos = newStart + headSize; i < newTail; i++) {
       const child = after[i];
@@ -103,12 +140,7 @@ export const mapKeys = (
         newKeys.push("");
         continue;
       }
-      let kept = found.get(start) ?? moved[i - head];
-      const retag = kept ? undefined : retagged.get(start);
-      if (retag && !claimed.has(retag) && retag.node.type == child.type) {
-        claimed.add(retag);
-        kept = retag;
-      }
+      const kept = keptAt(start, child, moved[i - head]);
       // A moved plot is the same object: its content keeps its keys.
       if (child.isPlot && kept?.node.isPlot && kept.node != child)
         mapChildren(kept.node, kept.start + 1, child, start + 1);
@@ -117,7 +149,7 @@ export const mapKeys = (
     }
     for (let i = newTail; i < after.length; i++) {
       const child = after[i];
-      if (child) newKeys.push(same(child, oldKeys[i - newTail + oldTail]));
+      if (child) newKeys.push(endKey(keys, child, oldKeys[i - newTail + oldTail]));
     }
     keys.set(newPlot, newKeys);
   };

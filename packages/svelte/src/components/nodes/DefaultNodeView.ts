@@ -144,6 +144,75 @@ const rewrapped = (part: NodePart) => () => {
     draw(part, true);
 };
 
+// Now a native widget: drawn by the doc tile. A node's cell can publish
+// before its list drops it.
+const clear = (part: NodePart) => {
+  const old = part.dom;
+  if (part.tree) destroyPart(part.tree);
+  part.tree = null;
+  part.wrapping?.destroy();
+  part.wrapping = part.wrapped = null;
+  old?.remove();
+};
+
+// Its node props follow its node; other wrappers draw the node anew, inside
+// them.
+const wrap = (
+  part: NodePart,
+  node: Node,
+  components: readonly AnyComponent[] | null,
+  rewrap: boolean
+) => {
+  if (part.nodeProps.node != node) {
+    part.nodeProps = { node, getPos: part.nodeProps.getPos };
+    if (!rewrap) part.wrapping?.update(part.nodeProps);
+  }
+  if (rewrap)
+    part.wrapping = components
+      ? NodeWrapperView(components, part.nodeProps, part.context, rewrapped(part))
+      : null;
+};
+
+// The node's shape, or its Svelte widget, inside its wrappers and with their
+// attributes.
+const drawTree = (
+  { node, shape, children }: NodeView,
+  { wrapping, wrapped, context }: NodePart,
+  before: Part | undefined,
+  rooted: (root: Element) => void
+) => {
+  const inner = wrapping ? { ...context, contexts: wrapping.contexts } : context;
+  return shape instanceof Elt
+    ? renderShape(
+        { node, views: node.isPlot ? children : null, selected: shapeSelected(shape) },
+        wrapped
+          ? Elt.create(shape.tagName, Attributes.merge(shape.attrs, wrapped), shape.children)
+          : shape,
+        true,
+        before,
+        "",
+        inner,
+        rooted
+      )
+    : WidgetView(
+        before,
+        "",
+        { widget: shape, attrs: wrapped ?? [], selected: false, rooted },
+        inner
+      );
+};
+
+// Drawn on its own (its cell changed), in place of its old root, `last` its
+// old wrappers when it has new ones.
+const place = (part: NodePart, tree: Part, old: ChildNode | null, last: Wrapping | null) => {
+  if (old && tree.dom && old != tree.dom) old.parentNode?.replaceChild(tree.dom, old);
+  if (part.tree && part.tree != tree) destroyPart(part.tree);
+  last?.destroy();
+  part.tree = tree;
+  owners.set(tree, part);
+  if (tree.dom instanceof Element && tree.kind == "element") viewRoot(tree.dom);
+};
+
 // `force` draws the view drawn already, for its wrappers' attributes.
 const draw = (part: NodePart, force = false) => {
   const view = part.cell.view;
@@ -152,31 +221,16 @@ const draw = (part: NodePart, force = false) => {
   const rewrap = !sameComponents(components, part.wrapping?.components ?? null);
   if (view == part.drawn && !rewrap && !force) return;
   part.drawn = view;
-  const { node, shape, children } = view;
+  const { node, shape } = view;
   const old = part.dom;
   const last = rewrap ? part.wrapping : null;
-  // Now a native widget: drawn by the doc tile. A node's cell can publish
-  // before its list drops it.
   if (!(shape instanceof Elt) && !isComponentWidget(shape)) {
-    if (part.tree) destroyPart(part.tree);
-    part.tree = null;
-    part.wrapping?.destroy();
-    part.wrapping = part.wrapped = null;
-    old?.remove();
+    clear(part);
     return;
   }
-  if (part.nodeProps.node != node) {
-    part.nodeProps = { node, getPos: part.nodeProps.getPos };
-    if (!rewrap) part.wrapping?.update(part.nodeProps);
-  }
-  // Other wrappers: the node is drawn anew, inside them.
-  if (rewrap)
-    part.wrapping = components
-      ? NodeWrapperView(components, part.nodeProps, context, rewrapped(part))
-      : null;
+  wrap(part, node, components, rewrap);
   const { wrapping } = part;
-  const inner = wrapping ? { ...context, contexts: wrapping.contexts } : context;
-  const wrapped = (part.wrapped = wrapping?.attributes() ?? null);
+  part.wrapped = wrapping?.attributes() ?? null;
   const before = rewrap ? undefined : (part.tree ?? undefined);
   // A wrapped node's root takes its wrappers' attributes: ours, as a Svelte
   // shape's root's are (sortRecords drops those records).
@@ -184,32 +238,7 @@ const draw = (part: NodePart, force = false) => {
     part.root.root = root;
     if (wrapping) drawnRoot(root);
   };
-  const tree =
-    shape instanceof Elt
-      ? renderShape(
-          { node, views: node.isPlot ? children : null, selected: shapeSelected(shape) },
-          wrapped
-            ? Elt.create(shape.tagName, Attributes.merge(shape.attrs, wrapped), shape.children)
-            : shape,
-          true,
-          before,
-          "",
-          inner,
-          rooted
-        )
-      : WidgetView(
-          before,
-          "",
-          { widget: shape, attrs: wrapped ?? [], selected: false, rooted },
-          inner
-        );
-  // Drawn on its own (its cell changed), in place of its old root.
-  if (old && tree.dom && old != tree.dom) old.parentNode?.replaceChild(tree.dom, old);
-  if (part.tree && part.tree != tree) destroyPart(part.tree);
-  last?.destroy();
-  part.tree = tree;
-  owners.set(tree, part);
-  if (tree.dom instanceof Element && tree.kind == "element") viewRoot(tree.dom);
+  place(part, drawTree(view, part, before, rooted), old, last);
 };
 
 const listen = (part: NodePart, cell: NodeCell) => {

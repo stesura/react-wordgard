@@ -12,11 +12,6 @@
       "count": 1
     }
   },
-  "packages/core/src/reactKeys.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "packages/core/src/tile.ts": {
     "max-params": {
       "count": 12
@@ -38,9 +33,6 @@
   "packages/svelte/src/components/nodes/DefaultNodeView.ts": {
     "max-params": {
       "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
     }
   },
   "packages/svelte/src/components/parts.ts": {
