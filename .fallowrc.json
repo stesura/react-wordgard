@@ -33,5 +33,9 @@
     // The root package is private: its demos and bench import the frameworks. What the published
     // packages may import is dependency-cruiser's (npm run check:deps).
     "dev-dependencies-in-production": "off"
+  },
+  "health": {
+    // ESLint's sonarjs/cognitive-complexity limit.
+    "maxCognitive": 25
   }
 }

@@ -11,7 +11,7 @@ const drawn = new WeakSet<Widget.Type<unknown>>();
 
 // A widget type a component draws: its components' useStopEvent are asked
 // first, then the spec's `propagateEvent`.
-export const defineWidgetType = <Param>({
+const defineWidgetType = <Param>({
   propagateEvent,
   ...spec
 }: Widget.Spec<Param>): Widget.Type<Param> => {
