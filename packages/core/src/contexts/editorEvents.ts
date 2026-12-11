@@ -4,7 +4,7 @@
 import { Wordgard } from "wordgard/editor";
 import { GardState } from "wordgard/state";
 
-export const editorEvents = [
+const editorEvents = [
   "keydown",
   "keyup",
   "keypress",

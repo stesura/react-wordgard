@@ -80,7 +80,7 @@ export interface EltTileClass {
   ): EltTile;
 }
 
-export interface TextTile extends Tile {
+interface TextTile extends Tile {
   text: string;
   dom: Text;
 }

@@ -1,7 +1,7 @@
 // Adapted from react-wordgard's demo (demo/useFloatingAt.ts, by way of vue-wordgard's) for Svelte.
 import { useEditorEffect } from "@stesura/svelte-wordgard";
 
-export type Coords = { left: number; top: number; bottom: number };
+type Coords = { left: number; top: number; bottom: number };
 
 // Where a position is on the page, for a menu in the body. Read after the
 // editor's update, as layout must be.

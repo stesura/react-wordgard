@@ -1745,7 +1745,7 @@ const takeShapeChanges = (wg: Wordgard): ReadonlySet<Element> => {
 
 // Rebuilds, outside the flush, the tiles of the React shapes whose component
 // changed their structure; the flush's build does it inside.
-export const rebuildShapes = (wg: Wordgard) => {
+const rebuildShapes = (wg: Wordgard) => {
   const found = shapeObservers.get(wg);
   if (!found || editorOf(wg).flushing || !roots.has(wg.contentDOM)) return;
   if (!found.changed.size) return;

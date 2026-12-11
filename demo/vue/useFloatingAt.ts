@@ -3,7 +3,7 @@ import { type Ref, shallowRef } from "vue";
 
 import { useEditorEffect } from "@stesura/vue-wordgard";
 
-export type Coords = { left: number; top: number; bottom: number };
+type Coords = { left: number; top: number; bottom: number };
 
 // Where a position is on the page, for a menu teleported to the body. Read
 // after the editor's update, as layout must be.

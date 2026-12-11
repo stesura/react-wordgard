@@ -29,7 +29,7 @@ import { reactWords } from "./words.js";
 // effect reports each element it commits; `mount` builds the tiles over its
 // first commit. Each portal `claim`s the editor first, so `mount` can refuse a
 // second one.
-export type DocPortal = {
+type DocPortal = {
   readonly get: () => ReactElement;
   readonly subscribe: (listener: () => void) => () => void;
   readonly committed: (element: ReactElement) => void;

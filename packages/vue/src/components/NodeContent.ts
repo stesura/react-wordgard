@@ -14,7 +14,7 @@ import { updateInFlush } from "../sync.js";
 import { renderChildViews } from "./ChildNodeViews.js";
 
 // The content context, for a component drawing the content element.
-export const useContent = (component: string) => {
+const useContent = (component: string) => {
   const content = inject(ContentKey, null);
   if (!content)
     throw new Error(

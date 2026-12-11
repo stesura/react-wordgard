@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { useEditorEffect } from "@stesura/react-wordgard";
 
-export type Coords = { left: number; top: number; bottom: number };
+type Coords = { left: number; top: number; bottom: number };
 
 // Where a position is on the page, for a menu portaled to the body. Read
 // after the editor's update, as layout must be.

@@ -40,7 +40,7 @@ import { vueWords } from "./words.js";
 // from the host component and builds the tiles, returning what takes it away.
 // Each WordgardDoc `claim`s the editor first, so `attach` can refuse a second
 // one.
-export type VueDoc = {
+type VueDoc = {
   readonly claim: () => () => void;
   readonly attach: (host: ComponentInternalInstance) => () => void;
 };

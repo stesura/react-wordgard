@@ -53,6 +53,7 @@
     "@stesura/react-wordgard": "*",
     "@stesura/svelte-wordgard": "*",
     "@stesura/vue-wordgard": "*",
+    "@stesura/wordgard-view": "*",
     "@sveltejs/package": "^3.0.2",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@testing-library/dom": "^10.4.0",

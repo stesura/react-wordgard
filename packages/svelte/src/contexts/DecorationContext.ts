@@ -15,7 +15,7 @@ export type DecorationContextValue = {
 
 export const DecorationKey = Symbol("decoration");
 
-export const decorationContext = () =>
+const decorationContext = () =>
   getContext<DecorationContextValue | null | undefined>(DecorationKey) ?? null;
 
 export const useDecorationContext = (composable: string) => {

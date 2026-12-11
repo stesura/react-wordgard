@@ -63,7 +63,7 @@ const foreignMapped = new Set(["class", "style", "hidden", "disabled", "multiple
  * equivalent React props. `foreign`: an SVG or MathML element's, whose
  * `stroke-width` and `xlink:href` React takes as `strokeWidth` and `xlinkHref`.
  */
-export const htmlAttrsToReactProps = (
+const htmlAttrsToReactProps = (
   attrs: Record<string, string>,
   foreign = false
 ): HTMLProps<HTMLElement> => {

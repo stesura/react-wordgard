@@ -49,7 +49,7 @@ import { FontSize, Indent, pmSchema, wgSchema } from "./schemas.js";
 export { documentHTML, styledHTML } from "./documents.js";
 
 export const smoke = import.meta.env.MODE.includes("smoke");
-export const development = import.meta.env.MODE.endsWith("development");
+const development = import.meta.env.MODE.endsWith("development");
 // `VITE_BENCH_SIZES=5000` runs the sizes given instead.
 const sizesGiven = String(import.meta.env.VITE_BENCH_SIZES ?? "")
   .split(",")
@@ -63,7 +63,7 @@ export const sizes = sizesGiven.length ? sizesGiven : smoke ? [50] : [50, 500, 1
 export type Bulk = "indent" | "replace" | "fontSize";
 export const fontSize = "14px";
 
-export type BulkResult = {
+type BulkResult = {
   // ms finding what to change (the paragraphs, the search term or the runs).
   search: number;
   // Steps (ProseMirror) or change set entries (Wordgard).
@@ -73,7 +73,7 @@ export type BulkResult = {
 };
 
 // An editor under test, drawn: each call returns once the DOM is updated.
-export type Editor = {
+type Editor = {
   type: (i: number) => void;
   enter: () => void;
   format: (on: boolean) => void;
