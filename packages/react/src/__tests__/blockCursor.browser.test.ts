@@ -18,6 +18,12 @@ const cases = [
     everywhere: false,
   },
   {
+    name: "after a code block ending the document",
+    doc: "<p>before</p><pre>one</pre>",
+    typed: "before|one|h",
+    everywhere: false,
+  },
+  {
     name: "between a code block and a figure",
     doc: `<p>before</p><pre>one</pre><figure><img src="${src}"></figure><p>after</p>`,
     typed: "before|one|h|after",
