@@ -199,7 +199,7 @@ describe("A React decoration replacing its root on its own", () => {
       inner(1);
     });
     await Promise.resolve();
-    expect(wg.contentDOM.querySelectorAll(".bar").length).toBe(1);
+    expect(wg.contentDOM.querySelectorAll(".bar")).toHaveLength(1);
     expect(flushKeeps(wg)).toBe(true);
     typeInto(wg, textIn(wg, ".body .body p"), 1, "y");
     wg.flush();

@@ -1,5 +1,5 @@
 // What the decoration-hook tests' components report and obey, and the table tests' shared pieces.
-import { Mark, Node, type Plot } from "wordgard/doc";
+import { Mark, type Node, type Plot } from "wordgard/doc";
 import type { Wordgard } from "wordgard/editor";
 import { BlockCell } from "wordgard/types";
 

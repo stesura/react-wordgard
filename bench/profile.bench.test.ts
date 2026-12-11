@@ -71,7 +71,7 @@ const measure = async (mount: Mount, n: number) => {
     parent.getBoundingClientRect();
   }
   const entering = await commands.profileStop();
-  expect(parent.querySelectorAll("p").length).toBe(n + warmup + enters);
+  expect(parent.querySelectorAll("p")).toHaveLength(n + warmup + enters);
   let formatting: CpuProfile | null = null;
   if (held < formatLimit) {
     await commands.profileStart();
@@ -138,11 +138,11 @@ it("profiles load, a keystroke, Enter and formatting the whole document", async 
       ].join("\n\n");
       tables.push(output);
       // As it goes, so a crash keeps the tables before it.
-      // eslint-disable-next-line no-console
+      // eslint-disable-next-line no-console -- the benchmark's output
       console.log(output);
     }
   // The benchmark's output.
-  // eslint-disable-next-line no-console
+  // eslint-disable-next-line no-console -- the benchmark's output
   console.log(
     [
       `React ${React.version}, ${build} build, ${navigator.userAgent}`,

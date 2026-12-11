@@ -387,7 +387,7 @@ describe("Svelte wrappers", () => {
   it("keeps the tiles right when the component changes its chrome on its own", async () => {
     const wg = framed();
     await set(wg, "header", false);
-    expect(wg.contentDOM.querySelectorAll("header").length).toBe(1);
+    expect(wg.contentDOM.querySelectorAll("header")).toHaveLength(1);
     expect(flushKeeps(wg)).toBe(true);
     typeInto(wg, textIn(wg, "section p"), 1, "x");
     wg.flush();
@@ -455,7 +455,7 @@ describe("Svelte marks", () => {
 });
 
 describe("Svelte widgets", () => {
-  it("draws the component, its events reaching it", () => {
+  it("draws the component, its events reaching it", async () => {
     const wg = create({
       doc: "<p>ab</p>",
       config: [
@@ -468,10 +468,9 @@ describe("Svelte widgets", () => {
     const badge = wg.contentDOM.querySelector<HTMLElement>(".badge");
     expect(badge?.textContent).toBe("w0");
     badge?.click();
-    return tick().then(() => {
-      expect(badge?.textContent).toBe("w1");
-      expect(flushKeeps(wg)).toBe(true);
-    });
+    await tick();
+    expect(badge?.textContent).toBe("w1");
+    expect(flushKeeps(wg)).toBe(true);
   });
 
   it("draws a node with a widget", () => {

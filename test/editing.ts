@@ -8,7 +8,7 @@ import { describeTile, docTileOf } from "./tiles.js";
 // The tiles and DOM, to compare with a fresh editor's for the same state. A
 // composition's flag is left out: a fresh editor has none.
 export const drawn = (wg: Wordgard) => ({
-  tiles: JSON.stringify(describeTile(docTileOf(wg), wg.contentDOM)).replace(
+  tiles: JSON.stringify(describeTile(docTileOf(wg), wg.contentDOM)).replaceAll(
     /"flags":(\d+)/g,
     (_, flags) => `"flags":${Number(flags) & ~TileFlag.Composition}`
   ),

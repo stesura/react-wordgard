@@ -2,8 +2,7 @@
 // children. Functions returning vnodes, not a component: a component with several roots puts
 // anchors (empty text nodes) around them, so `drawList` stands for React's memo. Native widgets
 // draw nothing: the doc tile puts their DOM in place after the commit.
-import type { VNode } from "vue";
-import { h } from "vue";
+import { type VNode, h } from "vue";
 import { Elt } from "wordgard/doc";
 
 import {

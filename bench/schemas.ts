@@ -26,7 +26,7 @@ export const pmSchema = new Schema({
       {
         tag: "p",
         getAttrs: (dom) => ({
-          indent: Math.round(parseFloat(dom.style.marginLeft || "0") / indentPx),
+          indent: Math.round(Number.parseFloat(dom.style.marginLeft || "0") / indentPx),
           edited: dom.hasAttribute("data-edited"),
         }),
       },
@@ -74,7 +74,7 @@ export const Indent = Mark.Type.define<number>("Indent", {
   shape: {
     attribute: "style/margin-left",
     value: (indent) => (indent ? `${indent * indentPx}px` : null),
-    readAttribute: (value) => Math.round(parseFloat(value) / indentPx),
+    readAttribute: (value) => Math.round(Number.parseFloat(value) / indentPx),
   },
 });
 

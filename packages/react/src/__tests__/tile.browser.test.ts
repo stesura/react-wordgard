@@ -547,6 +547,7 @@ describe("ReactDocTile", () => {
           alone(Wordgard.create, doc, answers, extra)
         );
         // Thousands of posAtCoords calls: in WebKit, about 4 s alone, 12 s under load.
+        // eslint-disable-next-line no-restricted-syntax -- WebKit's cost, as said above
       }, 60_000);
     });
   }
@@ -696,7 +697,7 @@ describe("ReactDocTile", () => {
         `<section>${buffer}${rule}${buffer}${rule}${buffer}</section>`
       );
       // Plain Wordgard keeps the attribute marking a React mark's element.
-      const plain = wordgard.contentDOM.innerHTML.replace(/ data-wg-component="\w+"/g, "");
+      const plain = wordgard.contentDOM.innerHTML.replaceAll(/ data-wg-component="\w+"/g, "");
       expect(react.contentDOM.innerHTML).toBe(plain);
     });
 
@@ -1083,7 +1084,7 @@ describe("ReactDocTile", () => {
         wg.flush();
         // Wordgard's update keeps the composed node's tile, flag included, where
         // React's view builds a new one.
-        const settled = JSON.stringify(describeTile(docTileOf(wg), wg.contentDOM)).replace(
+        const settled = JSON.stringify(describeTile(docTileOf(wg), wg.contentDOM)).replaceAll(
           /"flags":(\d+)/g,
           (_, flags) => `"flags":${Number(flags) & ~TileFlag.Composition}`
         );
@@ -1269,10 +1270,10 @@ describe("ReactDocTile", () => {
       const { wordgard, react } = both(doc, widgets);
       for (const spec of steps) {
         const reuse = (wg: Wordgard) => {
-          const before = [...wg.contentDOM.querySelectorAll(".w")];
+          const before = new Set([...wg.contentDOM.querySelectorAll(".w")]);
           wg.dispatch(spec);
           wg.flush();
-          return [...wg.contentDOM.querySelectorAll(".w")].map((w) => before.includes(w));
+          return [...wg.contentDOM.querySelectorAll(".w")].map((w) => before.has(w));
         };
         expect(reuse(react)).toEqual(reuse(wordgard));
         expect(react.contentDOM.innerHTML).toBe(wordgard.contentDOM.innerHTML);
@@ -1422,9 +1423,9 @@ describe("ReactDocTile", () => {
       const { wordgard, react } = both(doc, widgets);
       for (const spec of steps) {
         const reuse = (wg: Wordgard) => {
-          const before = [...wg.contentDOM.querySelectorAll(".w")];
+          const before = new Set([...wg.contentDOM.querySelectorAll(".w")]);
           edit(wg, spec);
-          return [...wg.contentDOM.querySelectorAll(".w")].map((w) => before.includes(w));
+          return [...wg.contentDOM.querySelectorAll(".w")].map((w) => before.has(w));
         };
         expect(reuse(react)).toEqual(reuse(wordgard));
         expect(react.contentDOM.innerHTML).toBe(wordgard.contentDOM.innerHTML);
@@ -1447,9 +1448,9 @@ describe("ReactDocTile", () => {
         { changes: { from: 6, insert: [Leaf.text("y")] } },
       ]) {
         const reuse = (wg: Wordgard) => {
-          const before = [...wg.contentDOM.querySelectorAll(".w")];
+          const before = new Set([...wg.contentDOM.querySelectorAll(".w")]);
           edit(wg, spec);
-          return [...wg.contentDOM.querySelectorAll(".w")].map((w) => before.includes(w));
+          return [...wg.contentDOM.querySelectorAll(".w")].map((w) => before.has(w));
         };
         expect(reuse(react)).toEqual(reuse(wordgard));
         expect(react.contentDOM.innerHTML).toBe(wordgard.contentDOM.innerHTML);

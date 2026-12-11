@@ -67,7 +67,7 @@ const measure = async (mount: Mount, n: number) => {
   const start = heap();
   const editor = await mount(documentHTML(n), parent, false);
   const held = heap() - start > snapshotLimit ? null : await commands.heapHeld();
-  expect(parent.querySelectorAll("p").length).toBe(n);
+  expect(parent.querySelectorAll("p")).toHaveLength(n);
   editor.destroy();
   parent.remove();
   await settle();
@@ -123,11 +123,11 @@ it("snapshots the editors' heaps", async () => {
     ].join("\n");
     tables.push(table);
     // As it goes, so a crash keeps the tables before it.
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- the benchmark's output
     console.log(table);
   }
   // The benchmark's output.
-  // eslint-disable-next-line no-console
+  // eslint-disable-next-line no-console -- the benchmark's output
   console.log(
     [
       `React ${React.version}, ${build} build, ${navigator.userAgent}`,

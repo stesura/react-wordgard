@@ -627,7 +627,7 @@ describe("React shapes", () => {
     row(wg)(true);
     await Promise.resolve();
     expect(cell()).toBe(`<div class="clip">${widgets}a</div>`);
-    expect(wg.contentDOM.querySelectorAll(".native, .react").length).toBe(2);
+    expect(wg.contentDOM.querySelectorAll(".native, .react")).toHaveLength(2);
     expect(connected.native).toBe(1);
     expect(flushKeeps(wg)).toBe(true);
     row(wg)(false);
@@ -665,7 +665,7 @@ describe("React shapes", () => {
 
   it("keeps nested shapes right when either changes on its own", () => {
     const wg = create({ doc: "<blockquote><blockquote><p>a</p></blockquote></blockquote>" });
-    expect(wg.contentDOM.querySelectorAll("[data-label]").length).toBe(2);
+    expect(wg.contentDOM.querySelectorAll("[data-label]")).toHaveLength(2);
     const [inner, outer] = [control(wg, 0), control(wg, 1)];
     expect([outer.getPos(), inner.getPos()]).toEqual([0, 1]);
     inner.setBar(false);
@@ -678,7 +678,7 @@ describe("React shapes", () => {
     inner.setBar(true);
     wg.flush();
     expect(String(wg.state.doc)).toContain("ax");
-    expect(wg.contentDOM.querySelectorAll(".bar").length).toBe(1);
+    expect(wg.contentDOM.querySelectorAll(".bar")).toHaveLength(1);
   });
 
   it("keeps chrome beside a container's content, in its content element", () => {
@@ -827,7 +827,7 @@ describe("React wrappers", () => {
     const wg = create(framedParagraphs());
     frame(wg).setHeader(false);
     await Promise.resolve();
-    expect(wg.contentDOM.querySelectorAll("header").length).toBe(1);
+    expect(wg.contentDOM.querySelectorAll("header")).toHaveLength(1);
     expect(flushKeeps(wg)).toBe(true);
     frame(wg, 1).setHeader(false);
     await Promise.resolve();
@@ -1034,7 +1034,7 @@ describe("React wrappers", () => {
     expect(connected.native).toBe(1);
     frame(wg).setDeep(true);
     await Promise.resolve();
-    expect(wg.contentDOM.querySelectorAll(".native").length).toBe(1);
+    expect(wg.contentDOM.querySelectorAll(".native")).toHaveLength(1);
     expect(connected.native).toBe(1);
     expect(flushKeeps(wg)).toBe(true);
     framed.deep = true;

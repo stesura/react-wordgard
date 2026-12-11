@@ -15,6 +15,6 @@ export const useMergedDOMRefs = <Value>(...refs: (Ref<Value> | undefined)[]): Re
     },
     // The refs themselves, as react-prosemirror's: a new callback when one
     // changes, so React gives it the element.
-    // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/use-memo
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/use-memo -- the refs are the list
     refs
   );

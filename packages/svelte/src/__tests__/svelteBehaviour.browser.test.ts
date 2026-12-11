@@ -23,6 +23,7 @@ afterEach(() => {
 });
 
 // Every microtask queued so far has run.
+// eslint-disable-next-line no-restricted-syntax -- a macrotask is what ends the microtasks
 const microtasks = () => new Promise<void>((resolve) => setTimeout(resolve));
 
 const holderMount = <Props extends Record<string, unknown>>(
@@ -40,7 +41,7 @@ const holderMount = <Props extends Record<string, unknown>>(
 describe("Svelte, as svelte-wordgard uses it", () => {
   it("mounts before the anchor it's given, adding nothing to the target", () => {
     const { target, holder, anchor } = holderMount(Plain, { n: 1 });
-    expect(target.childNodes.length).toBe(0);
+    expect(target.childNodes).toHaveLength(0);
     expect(holder.firstChild).toBeInstanceOf(HTMLButtonElement);
     expect(holder.lastChild).toBe(anchor);
   });
@@ -60,7 +61,7 @@ describe("Svelte, as svelte-wordgard uses it", () => {
     expect(target.innerHTML).toBe("<button>2</button>");
     void unmount(root);
     roots.length = 0;
-    expect(target.childNodes.length).toBe(0);
+    expect(target.childNodes).toHaveLength(0);
   });
 
   it("draws a root a block replaces in the holder, where an observer sees it", () => {
@@ -77,7 +78,7 @@ describe("Svelte, as svelte-wordgard uses it", () => {
     observer.observe(holder, { childList: true });
     props.current = { show: false };
     flushSync();
-    expect(target.childNodes.length).toBe(0);
+    expect(target.childNodes).toHaveLength(0);
     expect(holder.querySelector("div")?.textContent).toBe("b");
     expect(observer.takeRecords().length).toBeGreaterThan(0);
   });
@@ -244,7 +245,7 @@ describe("Svelte, as svelte-wordgard uses it", () => {
     expect(errors.map(String)).toEqual(["Error: SetupThrow"]);
     void unmount(mountThrowing());
     await microtasks();
-    expect(errors.length).toBe(1);
+    expect(errors).toHaveLength(1);
   });
 
   // slot.ts and ChildNodeViews' `defer`: a content element's roots aren't mounted from the
@@ -308,7 +309,7 @@ describe("Svelte, as svelte-wordgard uses it", () => {
     target.append(p, document.createElement("hr"));
     void unmount(root);
     roots.length = 0;
-    expect(target.childNodes.length).toBe(0);
+    expect(target.childNodes).toHaveLength(0);
   });
 
   // DecorationRoot's `trackRoot`: in a `{#key}` around blocks, and under HMR, Svelte leaves the old

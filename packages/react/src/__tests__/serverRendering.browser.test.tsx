@@ -20,6 +20,7 @@ const serverPage = () =>
   commands.renderOnNodeServer("packages/react/src/__tests__/fixtures/ssr/render.tsx");
 
 // Each test starts a Vite server: past the default timeout while the other projects run.
+// eslint-disable-next-line no-restricted-syntax -- a Vite server per test, as said above
 describe("server rendering", { timeout: 60_000 }, () => {
   it("renders the page around the editor on the server, without the editor", async () => {
     const { body } = await serverPage();

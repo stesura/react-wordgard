@@ -3,8 +3,7 @@
 // its DOM while its key does, as React's and Vue's keys keep theirs. A Svelte decoration is a
 // component mounted on its own (helpers/mountRoot.ts), its root a part. Native widgets draw
 // nothing: the doc tile puts their DOM in place after the commit.
-import { Elt } from "wordgard/doc";
-import type { Attributes } from "wordgard/doc";
+import { type Attributes, Elt } from "wordgard/doc";
 
 import {
   type ChildView,

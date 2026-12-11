@@ -348,7 +348,7 @@ describe("Svelte shapes", () => {
     await set(row, "exact", true);
     await Promise.resolve();
     expect(cell()).toBe(`<div class="clip">${widgets}a</div>`);
-    expect(wg.contentDOM.querySelectorAll(".native, .svelte").length).toBe(2);
+    expect(wg.contentDOM.querySelectorAll(".native, .svelte")).toHaveLength(2);
     expect(connected.native).toBe(1);
     expect(flushKeeps(wg)).toBe(true);
     await set(row, "exact", false);
@@ -385,7 +385,7 @@ describe("Svelte shapes", () => {
 
   it("keeps nested shapes right when either changes on its own", async () => {
     const wg = create({ doc: "<blockquote><blockquote><p>a</p></blockquote></blockquote>" });
-    expect(wg.contentDOM.querySelectorAll("[data-label]").length).toBe(2);
+    expect(wg.contentDOM.querySelectorAll("[data-label]")).toHaveLength(2);
     // The outer one mounts first: the inner one is drawn in its content.
     const [outer, inner] = [callout(wg, 0), callout(wg, 1)];
     expect([outer.getPos(), inner.getPos()]).toEqual([0, 1]);
@@ -399,7 +399,7 @@ describe("Svelte shapes", () => {
     await set(inner, "bar", true);
     wg.flush();
     expect(String(wg.state.doc)).toContain("ax");
-    expect(wg.contentDOM.querySelectorAll(".bar").length).toBe(1);
+    expect(wg.contentDOM.querySelectorAll(".bar")).toHaveLength(1);
   });
 
   // Vue's case is anchors (a fragment in a slot) beside the content; Svelte's
@@ -676,7 +676,7 @@ describe("Svelte wrappers", () => {
     expect(connected.native).toBe(1);
     await set(frame(wg), "deep", true);
     await Promise.resolve();
-    expect(wg.contentDOM.querySelectorAll(".native").length).toBe(1);
+    expect(wg.contentDOM.querySelectorAll(".native")).toHaveLength(1);
     expect(connected.native).toBe(1);
     expect(flushKeeps(wg)).toBe(true);
     initial.deep = true;

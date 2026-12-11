@@ -187,7 +187,7 @@ const draw = (part: NodePart, force = false) => {
     part.tree = null;
     part.wrapping?.destroy();
     part.wrapping = part.wrapped = null;
-    old?.parentNode?.removeChild(old);
+    old?.remove();
     return;
   }
   if (part.nodeProps.node != node) {

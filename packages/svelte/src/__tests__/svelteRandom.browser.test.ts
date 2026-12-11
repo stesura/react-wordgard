@@ -449,6 +449,7 @@ describe("Svelte decorations under random changes", () => {
   it("draw what a fresh editor draws after each edit and component change", async () => {
     for (let seed = firstSeed; seed < firstSeed + seeds; seed++) await run(seed);
     if (seeds > 1)
+      // eslint-disable-next-line vitest/no-conditional-expect -- one seed doesn't reach every kind
       expect([...seen].sort()).toEqual(["callout", "counter", "frame", "heading", "link"]);
   });
 });

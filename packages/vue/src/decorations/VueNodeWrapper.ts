@@ -30,7 +30,7 @@ export const vueNodeWrappers = defined.facet;
  */
 export const nodeWrapper: (
   // As Wordgard's Decoration.Tag functions: the type's parameter doesn't matter here.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a ref to a type of any parameter
   type: Node.Type.Ref<any> | SelectTypes,
   component: Component
 ) => GardState.Extension = defined.nodeWrapper;

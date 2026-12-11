@@ -153,6 +153,7 @@ describe("useEditorField", () => {
     expect(renders.parity?.at(-1)).toBe(1);
     expect(renders["entry:x"]?.at(-1)).toBe(1);
     expect(counts()["entry:y"]).toBe(before["entry:y"]);
+    // eslint-disable-next-line vitest/prefer-to-have-length -- `length` is an entry's name
     expect(counts().length).toBe(before.length);
 
     // Two bumps of y: parity selects the same value and doesn't re-render.

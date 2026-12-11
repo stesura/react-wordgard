@@ -1,7 +1,7 @@
 // Adapted from react-wordgard's demo (demo/main.tsx) for Vue: the same editor, with every kind of
 // Vue decoration. The components are templates compiled in the browser (vite.config.ts takes Vue's
 // full build), so the demo needs no single-file component tooling.
-import "../../demo/main.css";
+import "../main.css";
 
 import { computed, createApp, defineComponent, ref } from "vue";
 import { Command, Menu, toggleBlock } from "wordgard/command";

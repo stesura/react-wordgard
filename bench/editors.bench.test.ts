@@ -128,7 +128,7 @@ const interact = async (mount: Mount, n: number, plugins: boolean) => {
     if (i >= warmup) entered.push(ms);
   }
   const enterKB = await allocatedEach(parent, enters, () => editor.enter());
-  expect(parent.querySelectorAll("p").length).toBe(n + warmup + 2 * enters);
+  expect(parent.querySelectorAll("p")).toHaveLength(n + warmup + 2 * enters);
   const formatted: number[] = [];
   if (memory < formatLimit)
     for (let i = 0; i < formats; i++) formatted.push(time(parent, () => editor.format(i % 2 == 0)));
@@ -189,7 +189,7 @@ type BulkRun = Awaited<ReturnType<typeof bulk>>;
 
 const log = (text: string) => {
   // As it goes, so a crash keeps what came before.
-  // eslint-disable-next-line no-console
+  // eslint-disable-next-line no-console -- the benchmark's output
   console.log(text);
 };
 

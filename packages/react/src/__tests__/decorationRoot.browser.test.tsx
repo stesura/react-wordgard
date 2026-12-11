@@ -387,7 +387,7 @@ describe("DecorationRoot in a widget", () => {
     const icons = [...wg.contentDOM.querySelectorAll(".icon")];
     expect(badges).toHaveLength(3);
     expect(icons).toHaveLength(3);
-    for (const badge of badges) expect(badge.getAttribute("contenteditable")).toBe(null);
+    for (const badge of badges) expect(badge.getAttribute("contenteditable")).toBeNull();
     for (const icon of icons) expect(icon.getAttribute("contenteditable")).toBe("false");
     expect(written).toEqual([]);
   });
@@ -453,7 +453,7 @@ describe("DecorationRoot in a widget", () => {
       ],
     });
     const badge = () => wg.contentDOM.querySelector(".badge");
-    expect(badge()?.getAttribute("contenteditable")).toBe(null);
+    expect(badge()?.getAttribute("contenteditable")).toBeNull();
     const found = wg.state.doc.nodeAt(0);
     if (!found) throw new Error("No rule");
     wg.dispatch({ selection: GardSelection.node(0, found) });

@@ -250,7 +250,7 @@ describe("Vue marks", () => {
     const wg = create({
       doc: '<p>a<a href="x">b<strong>c</strong><img src="data:,">d</a>e</p>',
     });
-    expect(wg.contentDOM.querySelectorAll("a").length).toBe(1);
+    expect(wg.contentDOM.querySelectorAll("a")).toHaveLength(1);
     expect(wg.contentDOM.querySelector("a .text")?.innerHTML).toMatch(
       /^b<strong>c<\/strong><img [^>]*>d$/
     );

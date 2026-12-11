@@ -30,7 +30,7 @@ export const useEditorEffect = (
     },
     // The caller's dependencies, as with React's own effects, and the editor:
     // a WordgardScope can change it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the list is the caller's
     dependencies && [wg, ...dependencies]
   );
 };

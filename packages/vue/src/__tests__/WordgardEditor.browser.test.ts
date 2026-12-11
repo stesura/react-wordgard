@@ -224,7 +224,7 @@ describe("WordgardEditor", () => {
     on.value = false;
     await nextTick();
     expect(wg.connected).toBe(false);
-    expect(wg.contentDOM.childNodes.length).toBe(0);
+    expect(wg.contentDOM.childNodes).toHaveLength(0);
     on.value = true;
     await nextTick();
     expect(wg.connected).toBe(true);
@@ -484,10 +484,10 @@ describe("WordgardEditor", () => {
       })
     );
     expect(caught).toEqual(["widget"]);
-    expect(wg.contentDOM.childNodes.length).toBe(0);
+    expect(wg.contentDOM.childNodes).toHaveLength(0);
     on.value = false;
     await nextTick();
-    expect(wg.contentDOM.childNodes.length).toBe(0);
+    expect(wg.contentDOM.childNodes).toHaveLength(0);
     error.mockRestore();
   });
 });
@@ -1057,6 +1057,7 @@ describe("useEditorField", () => {
     expect(renders["parity"]?.at(-1)).toBe(1);
     expect(renders["entry:x"]?.at(-1)).toBe(1);
     expect(counts()["entry:y"]).toBe(before["entry:y"]);
+    // eslint-disable-next-line vitest/prefer-to-have-length -- `length` is an entry's name
     expect(counts()["length"]).toBe(before["length"]);
 
     // Two bumps of y: parity selects the same value and doesn't render.

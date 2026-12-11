@@ -219,7 +219,7 @@ describe("A Stesura-shaped table, in Vue", () => {
     if (third == null) throw new Error("No cell");
     wg.dispatch({ changes: { from: third, add: HeaderCell } });
     wg.flush();
-    expect(wg.contentDOM.querySelectorAll("tr:nth-child(2) > th").length).toBe(1);
+    expect(wg.contentDOM.querySelectorAll("tr:nth-child(2) > th")).toHaveLength(1);
     expect(drawn(wg)).toEqual(fresh(wg));
     const [first] = cellPositions(wg);
     if (first == null) throw new Error("No cell");
@@ -267,7 +267,7 @@ describe("A Stesura-shaped table, in Vue", () => {
     const wg = create();
     const cells = cellPositions(wg);
     const first = cells[0];
-    const last = cells[cells.length - 1];
+    const last = cells.at(-1);
     if (first == null || last == null) throw new Error("No cell");
     const lastNode = wg.state.doc.nodeAt(last);
     if (!lastNode) throw new Error("No cell");
@@ -275,12 +275,12 @@ describe("A Stesura-shaped table, in Vue", () => {
     if (!selection) throw new Error("No cell selection");
     wg.dispatch({ selection });
     wg.flush();
-    expect(wg.contentDOM.querySelectorAll(".wg-selected-cell").length).toBe(5);
+    expect(wg.contentDOM.querySelectorAll(".wg-selected-cell")).toHaveLength(5);
     expect(wg.contentDOM.querySelector("th.wg-selected-cell")?.getAttribute("id")).toBe("h1");
     expect(sorted(wg)).toEqual(sorted(create({ state: wg.state })));
     wg.dispatch({ selection: { anchor: wg.state.doc.length - 1 } });
     wg.flush();
-    expect(wg.contentDOM.querySelectorAll(".wg-selected-cell").length).toBe(0);
+    expect(wg.contentDOM.querySelectorAll(".wg-selected-cell")).toHaveLength(0);
     expect(drawn(wg)).toEqual(fresh(wg));
   });
 

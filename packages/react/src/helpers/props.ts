@@ -4,7 +4,7 @@
 // SVG and MathML elements, which Wordgard draws, keep their attribute names.
 // mergeReactProps is left out: nothing uses it.
 
-import { type CSSProperties, HTMLProps } from "react";
+import type { CSSProperties, HTMLProps } from "react";
 
 import { localTagName, namespaced } from "@stesura/wordgard-view";
 
@@ -76,7 +76,7 @@ export const htmlAttrsToReactProps = (
     // given "".
     if (foreign && !foreignMapped.has(attrName.toLowerCase())) {
       if (svgHyphenated.has(attrName) || /^(xlink|xml|xmlns):/.test(attrName)) {
-        props[attrName.replace(/[-:]([a-z])/g, (_, char: string) => char.toUpperCase())] =
+        props[attrName.replaceAll(/[-:]([a-z])/g, (_, char: string) => char.toUpperCase())] =
           attrValue;
       } else {
         foreignNames.add(attrName);
@@ -299,7 +299,9 @@ export const cssToStyle = (css: string | undefined): CSSProperties => {
     if (!name || !value) continue;
     const key = name.startsWith("--")
       ? name
-      : name.replace(/^-ms-/, "ms-").replace(/-([a-z])/g, (_, char: string) => char.toUpperCase());
+      : name
+          .replace(/^-ms-/, "ms-")
+          .replaceAll(/-([a-z])/g, (_, char: string) => char.toUpperCase());
     style[key] = value;
   }
   return style;

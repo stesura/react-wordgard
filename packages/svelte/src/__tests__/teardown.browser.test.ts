@@ -71,11 +71,11 @@ describe("WordgardDoc's unmount", () => {
       const after = drawingOf(wg.contentDOM);
       expect(after.nodes).toEqual([]);
       expect(after.mounted).toBe(false);
-      expect(after.holder.childNodes.length).toBe(0);
+      expect(after.holder.childNodes).toHaveLength(0);
       expect(cells.filter((cell) => cell.listener)).toEqual([]);
       expect(alive.get("callout")).toBe(0);
       expect(alive.get("badge")).toBe(0);
-      expect(wg.contentDOM.childNodes.length).toBe(0);
+      expect(wg.contentDOM.childNodes).toHaveLength(0);
     }
   });
 

@@ -139,19 +139,19 @@ export interface EltSelector {
 }
 
 declare module "wordgard/doc" {
-  // eslint-disable-next-line @typescript-eslint/no-namespace
+  // eslint-disable-next-line @typescript-eslint/no-namespace -- augments Wordgard's own namespace
   namespace Plot {
     interface Type<Param = unknown> {
       readonly shape: NodeShape<Param>;
     }
   }
-  // eslint-disable-next-line @typescript-eslint/no-namespace
+  // eslint-disable-next-line @typescript-eslint/no-namespace -- augments Wordgard's own namespace
   namespace Leaf {
     interface Type<Param = unknown> {
       readonly shape: NodeShape<Param>;
     }
   }
-  // eslint-disable-next-line @typescript-eslint/no-namespace
+  // eslint-disable-next-line @typescript-eslint/no-namespace -- augments Wordgard's own namespace
   namespace Mark {
     // A mark type has either an element or an attribute shape.
     interface Type<Param = unknown> {
@@ -171,7 +171,7 @@ declare module "wordgard/doc" {
     // A copy with `content` in the hole.
     fill(content: readonly (0 | T | Elt<T>)[]): Elt<T>;
   }
-  // eslint-disable-next-line @typescript-eslint/no-namespace
+  // eslint-disable-next-line @typescript-eslint/no-namespace -- augments Wordgard's own namespace
   namespace Attributes {
     // Adds an attribute to a sorted set, joining `class` and `style` values.
     function push(attrs: string[], name: string, value: string): void;
@@ -186,11 +186,11 @@ declare module "wordgard/editor" {
     readonly hasContent: boolean;
     render(wg: Wordgard): Element | Text;
   }
-  // eslint-disable-next-line @typescript-eslint/no-namespace
+  // eslint-disable-next-line @typescript-eslint/no-namespace -- augments Wordgard's own namespace
   namespace Wordgard {
     const DocTile: DocTileClass;
   }
-  // eslint-disable-next-line @typescript-eslint/no-namespace
+  // eslint-disable-next-line @typescript-eslint/no-namespace -- augments Wordgard's own namespace
   namespace Widget {
     interface Type<Param> {
       // Whether the widget takes up room in the text (`inFlow` in its spec).
@@ -209,7 +209,7 @@ declare module "wordgard/editor" {
     // A text node's own shape.
     const editableText: Widget.Type<string>;
   }
-  // eslint-disable-next-line @typescript-eslint/no-namespace
+  // eslint-disable-next-line @typescript-eslint/no-namespace -- augments Wordgard's own namespace
   namespace Decoration {
     interface Range {
       readonly query: DocNode.Query | null;

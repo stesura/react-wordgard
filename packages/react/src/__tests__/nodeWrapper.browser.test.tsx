@@ -242,7 +242,7 @@ describe("Node wrappers", () => {
     expect(controls.get(wg)?.length).toBe(2);
     expect(asked).not.toContain(Leaf.Text);
     // Once per type.
-    expect(asked.filter((type) => type == paragraph).length).toBe(1);
+    expect(asked.filter((type) => type == paragraph)).toHaveLength(1);
     expect(drawn(wg)).toEqual(fresh(wg));
   });
 

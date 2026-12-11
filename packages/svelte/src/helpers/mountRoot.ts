@@ -13,7 +13,7 @@ import { type Box, box } from "./box.svelte.js";
 
 // Svelte's component type takes its props contravariantly: the registries
 // hold components of any props.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- components of any props
 export type AnyComponent = Component<any>;
 
 // The roots DecorationRoot drew that Svelte has destroyed since. One still in

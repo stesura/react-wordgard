@@ -93,7 +93,7 @@ describe("reactKeys", () => {
   it("keeps the first paragraph's key on a join", () => {
     const before = start("<p>ab</p><p>cd</p>", 5);
     const after = apply(before, joinBackward(before.state));
-    expect(after.state.doc.content.length).toBe(1);
+    expect(after.state.doc.content).toHaveLength(1);
     expect(keysOf(after, after.state.doc)).toEqual([keysOf(before, before.state.doc)[0]]);
   });
 
