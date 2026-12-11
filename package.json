@@ -18,6 +18,7 @@
     "dev": "turbo run dev",
     "check": "npm run check:types && npm run check:lint && npm run check:lint:types && npm run check:deps && npm run check:format",
     "check:types": "turbo run typecheck && tsc && svelte-check --tsconfig demo/svelte/tsconfig.json --fail-on-warnings",
+    "lint": "npm run check:lint && npm run check:lint:types",
     "check:lint": "eslint .",
     "check:lint:types": "eslint -c eslint.types.config.js --suppressions-location eslint-suppressions.types.json .",
     "check:deps": "depcruise packages demo bench test scripts",
