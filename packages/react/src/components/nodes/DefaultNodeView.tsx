@@ -50,13 +50,15 @@ type NodeDraw = {
   wrapped: boolean;
 };
 
+// Where a part is drawn: its key among its siblings, the ref to its element,
+// and whether it's the node's root.
+type PartPlace = { key?: number; ref?: DOMRef; root?: boolean };
+
 const renderShape = (
   draw: NodeDraw,
   shape: DecoElt,
   inEditable: boolean,
-  key?: number,
-  ref?: (dom: Element | null) => void,
-  root = false
+  { key, ref, root = false }: PartPlace = {}
 ): ReactElement => {
   const { node, content, selected } = draw;
   const part = shapePart(shape, inEditable, reactWords);
@@ -96,7 +98,7 @@ const renderShape = (
   const children = elt.children.map((child, i) => {
     if (child === 0) return content;
     if (typeof child == "string") return child;
-    if (child instanceof Elt) return renderShape(draw, child, inner, i);
+    if (child instanceof Elt) return renderShape(draw, child, inner, { key: i });
     return isComponentWidget(child) ? (
       <WidgetView key={i} widget={child} selected={selected} />
     ) : null;
@@ -128,7 +130,7 @@ const renderWrapped = (
 ): ReactElement => {
   const child = wrappedPart(wrapper, draw.node, reactWords);
   return child instanceof Elt ? (
-    renderShape(draw, child, inEditable, undefined, ref)
+    renderShape(draw, child, inEditable, { ref })
   ) : (
     <WidgetView widget={child} selected={draw.selected} outerRef={ref} />
   );
@@ -136,12 +138,14 @@ const renderWrapped = (
 
 type DOMRef = (dom: Element | null) => void;
 
-// `widgetRef` gets the root of a node drawn as a React widget, `ref` any other.
+// `widgetRef` gets the root of a node drawn as a React widget, `rootRef` any
+// other.
+type NodeRefs = { readonly rootRef: DOMRef; readonly widgetRef: DOMRef };
+
 const draw = (
   { node, shape, children }: NodeView,
   wrapped: boolean,
-  ref: DOMRef,
-  widgetRef: DOMRef,
+  { rootRef, widgetRef }: NodeRefs,
   Content: Content
 ) => {
   if (!(shape instanceof Elt))
@@ -154,14 +158,10 @@ const draw = (
   // node anew anyway (`wrap`).
   const content =
     views && wrapped ? <NodeRootPropsBoundary key="content">{views}</NodeRootPropsBoundary> : views;
-  return renderShape(
-    { node, content, selected: shapeSelected(shape), wrapped },
-    shape,
-    true,
-    undefined,
-    ref,
-    true
-  );
+  return renderShape({ node, content, selected: shapeSelected(shape), wrapped }, shape, true, {
+    ref: rootRef,
+    root: true,
+  });
 };
 
 // The node wrappers around a drawing, the first outermost.
@@ -194,12 +194,14 @@ export class DefaultNodeView extends Component<Props> {
   private readonly redraw = () => this.forceUpdate();
   // The node's root element, for its wrappers' `getPos`.
   private readonly root: { root: Element | null } = { root: null };
-  private readonly widgetRef = (dom: Element | null) => {
-    this.root.root = dom;
-  };
-  private readonly rootRef = (dom: Element | null) => {
-    viewRoot(dom);
-    this.widgetRef(dom);
+  private readonly nodeRefs: NodeRefs = {
+    widgetRef: (dom) => {
+      this.root.root = dom;
+    },
+    rootRef: (dom) => {
+      viewRoot(dom);
+      this.nodeRefs.widgetRef(dom);
+    },
   };
   private readonly getPos = nodePos(this.root, "React");
 
@@ -235,7 +237,7 @@ export class DefaultNodeView extends Component<Props> {
       this.context,
       view.node,
       this.getPos,
-      draw(view, wrapped, this.rootRef, this.widgetRef, this.props.Content)
+      draw(view, wrapped, this.nodeRefs, this.props.Content)
     );
   }
 }

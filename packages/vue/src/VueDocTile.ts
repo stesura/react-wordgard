@@ -63,6 +63,13 @@ const providesOf = (instance: ComponentInternalInstance) => {
   return provides;
 };
 
+// What the document's app context provides of the editor's own.
+type EditorParts = {
+  wg: Wordgard;
+  wrappers: unknown;
+  errorHandler: (thrown: unknown) => void;
+};
+
 // The app context of the document's top components, which have no component
 // above them (DocNodeView's `adopt`): their provides chain to `provides` (the
 // host component's, for a hosted editor), under the editor's own; the rest of
@@ -73,9 +80,7 @@ const providesOf = (instance: ComponentInternalInstance) => {
 const documentContext = (
   app: AppContext,
   provides: object,
-  wg: Wordgard,
-  wrappers: unknown,
-  errorHandler: (thrown: unknown) => void
+  { wg, wrappers, errorHandler }: EditorParts
 ) => {
   const context: AppContext = Object.create(app);
   context.config = Object.create(app.config);
@@ -132,8 +137,9 @@ const vueRenderer = (
     failures++;
     failed(thrown);
   };
+  const parts: EditorParts = { wg, wrappers, errorHandler };
   const standalone = createApp({})._context;
-  let context = documentContext(standalone, standalone.provides, wg, wrappers, errorHandler);
+  let context = documentContext(standalone, standalone.provides, parts);
   let views: readonly ChildView[] = [];
   // What was last drawn, null before the first draw and after a detach.
   let last: VNode | null = null;
@@ -194,7 +200,7 @@ const vueRenderer = (
         // The components another WordgardDoc drew keep their app context:
         // unmounted, before its detach (a WordgardDoc moved mounts first).
         if (last) clear();
-        context = documentContext(host.appContext, providesOf(host), wg, wrappers, errorHandler);
+        context = documentContext(host.appContext, providesOf(host), parts);
         try {
           draw(views);
           mount();
@@ -231,10 +237,20 @@ const vueRenderer = (
 
 export class VueDocTile extends RenderedDocTile {
   static create = (state: GardState, dom: Element, wg: Wordgard) =>
-    createDocTile(VueDocTile, (dom, context) => vueRenderer(dom, context, null), state, dom, wg);
+    createDocTile(
+      { Tile: VueDocTile, create: (dom, context) => vueRenderer(dom, context, null) },
+      state,
+      dom,
+      wg
+    );
 
   // For an editor WordgardEditor hosts: Vue draws the document when
   // WordgardDoc mounts, which then calls `mount`.
   static host = (state: GardState, dom: Element, wg: Wordgard, mount: () => void) =>
-    hostDocTile(VueDocTile, (dom, context) => vueRenderer(dom, context, mount), state, dom, wg);
+    hostDocTile(
+      { Tile: VueDocTile, create: (dom, context) => vueRenderer(dom, context, mount) },
+      state,
+      dom,
+      wg
+    );
 }

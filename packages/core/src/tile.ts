@@ -593,9 +593,16 @@ const eltNodeTile = (
     // The element at the hole had a tile: React kept it.
     const kept = !!context.changes && !!pool.old;
     if (node.isPlot && children)
-      addChildTiles(tile, node, children, content, context, pool, contentStart, kept);
+      addChildTiles(tile, children, {
+        plot: node,
+        cursor: content,
+        context,
+        pool,
+        pos: contentStart,
+        kept,
+      });
   };
-  const tile = shapeTile(shape, tag, node.length, elementOf(dom, node.name), {
+  const tile = shapeTile(shape, { tag, length: node.length }, elementOf(dom, node.name), {
     inEditable: true,
     container: isContainer(node),
     blocks: holdsBlocks(node),
@@ -621,11 +628,23 @@ const wrapperTile = (
   context.rendered.wrappers.set(element, key);
   const wrapperKept = kept && !!element.wgTile;
   const fill = (tile: CompositeTile, content: ChildCursor, contentKept: boolean) => {
-    addChildTiles(tile, plot, view.children, content, context, pool, pos, contentKept);
+    addChildTiles(tile, view.children, {
+      plot,
+      cursor: content,
+      context,
+      pool,
+      pos,
+      kept: contentKept,
+    });
     if (holdsBlocks(plot)) addBlockSeparators(tile, content, context);
   };
   if (view.mark) {
-    const tile = reactMarkTile(view, view.mark, flags, element, context, fill, wrapperKept);
+    const tile = reactMarkTile(view, view.mark, element, {
+      flags,
+      context,
+      fill,
+      kept: wrapperKept,
+    });
     markViews.set(tile, { view, plot });
     return tile;
   }
@@ -638,20 +657,12 @@ const wrapperTile = (
 };
 
 // Mirrors what Wordgard's ContentUpdate builds for the same content, from
-// position `start`, over the DOM React committed for it, and puts widget DOM,
+// `start.pos`, over the DOM React committed for it, and puts widget DOM,
 // which React doesn't draw, in place. `kept` when React kept the element the
 // views are drawn in, in an update: its children are then as React left them.
-const addChildTiles = (
-  parent: CompositeTile,
-  plot: Plot,
-  views: readonly ChildView[],
-  cursor: ChildCursor,
-  context: BuildContext,
-  pool: WidgetPool,
-  start: number,
-  kept: boolean
-) => {
-  const place: ChildPlace = { plot, cursor, context, pool, kept, pos: start };
+const addChildTiles = (parent: CompositeTile, views: readonly ChildView[], start: ChildPlace) => {
+  const place: ChildPlace = { ...start };
+  const { context } = place;
   const add = (tile: Tile) => {
     parent.addChild(tile);
     place.pos += tile.length;
@@ -810,25 +821,29 @@ const nativeWidgetTile = (
   return placeWidget(new WidgetTile(widget, null, flags | flag, dom), cursor, context, true);
 };
 
-// Wordgard's buildNodeShape: the node's own tile (with `tag`) or a tile for
-// structure inside its shape (`tag` null).
+// The node a shape's tile is the node's own tile for, null for structure
+// inside its shape.
+type OwnNode = { readonly tag: DocNode.Tag; readonly length: number } | null;
+
+// Wordgard's buildNodeShape: the node's own tile (`own`) or a tile for
+// structure inside its shape.
 const shapeTile = (
   shape: DecoElt,
-  tag: DocNode.Tag | null,
-  length: number,
+  own: OwnNode,
   dom: Element,
   shapeContext: ShapeContext
 ): Tile => {
   if (isComponentShape(shape) || isComponentWrapper(shape))
-    return reactShapeTile(shape, tag, length, dom, shapeContext);
-  const attributed = attributedWidget(shape);
-  if (attributed) return attributedWidgetTile(attributed, shape, tag, length, dom, shapeContext);
+    return reactShapeTile(shape, own, dom, shapeContext);
+  const widget = attributedWidget(shape);
+  if (widget) return attributedWidgetTile({ widget, wrapper: shape }, own, dom, shapeContext);
+  const tag = own?.tag ?? null;
   const { inEditable, afterContent, keepShape, fill, context } = shapeContext;
   const { EltTile, WidgetTile } = getTileClasses();
   const previous = dom.wgTile ?? null;
   const { shape: elt, inEditable: inner, flag } = uneditable(shape, inEditable);
   const flags = shapeFlags(elt.hasContent, !!tag);
-  const tile = EltTile.of(elt, tag, flags | flag | afterContent, tag ? length : 0, dom);
+  const tile = EltTile.of(elt, tag, flags | flag | afterContent, own?.length ?? 0, dom);
   const cursor = childCursor(dom, context.words);
   const widgets: ShapeWidgets = {
     cursor,
@@ -850,7 +865,7 @@ const shapeTile = (
       tile.addChild(synced(new WidgetTile(Widget.text.of(child), null, pointFlags, text)));
     } else if (child instanceof Elt) {
       const inside = { ...shapeContext, inEditable: inner, afterContent: after };
-      tile.addChild(shapeTile(child, null, 0, elementOf(cursor.next(), child.tagName), inside));
+      tile.addChild(shapeTile(child, null, elementOf(cursor.next(), child.tagName), inside));
     } else if (isComponentWidget(child)) {
       tile.addChild(componentWidgetTile(child, pointFlags, widgets));
     } else {
@@ -869,14 +884,13 @@ const shapeTile = (
 // Uneditable as Wordgard makes the element it wraps the widget in, not as it
 // makes the widget, which that element holds.
 const attributedWidgetTile = (
-  widget: Widget,
-  wrapper: DecoElt,
-  tag: DocNode.Tag | null,
-  length: number,
+  { widget, wrapper }: { widget: Widget; wrapper: DecoElt },
+  own: OwnNode,
   dom: Element,
   { inEditable, afterContent, keepShape, context }: ShapeContext
 ): Tile => {
   const { WidgetTile } = getTileClasses();
+  const tag = own?.tag ?? null;
   const { flag } = uneditable(wrapper, inEditable);
   const flags = (tag ? TileFlag.Atom : TileFlag.Point | TileFlag.NodeInner) | afterContent | flag;
   const keep = (old: WidgetTile) => keepShape && old.widget.eq(widget);
@@ -884,7 +898,7 @@ const attributedWidgetTile = (
     dom,
     context,
     keep,
-    (dom) => new WidgetTile(widget, tag, flags, dom, tag ? length : 0)
+    (dom) => new WidgetTile(widget, tag, flags, dom, own?.length ?? 0)
   );
 };
 
@@ -914,6 +928,7 @@ const ownTile = (
   flags: number,
   length: number,
   dom: Element
+  // eslint-disable-next-line max-params -- the parameters of EltTile's constructor, which it calls
 ): EltTile => {
   ownTileClass ??= class extends getTileClasses().EltTile {
     ignoreEvent(event: Event) {
@@ -959,6 +974,13 @@ const checkAnchors = (nodes: Iterable<ChildNode>, what: string, words: Words) =>
 const markViews = new WeakMap<Tile, { view: WrapperChildView; plot: Plot }>();
 const markContents = new WeakMap<Tile, Tile>();
 
+type MarkBuild = {
+  flags: number;
+  context: BuildContext;
+  fill: (tile: CompositeTile, content: ChildCursor, kept: boolean) => void;
+  kept: boolean;
+};
+
 // A React mark's tiles, over the DOM its component committed: a wrapper tile
 // for its root, and for each element down to its content element, as Wordgard's
 // `resolve` walks nested wrappers. Everything else is chrome, a point widget
@@ -968,11 +990,8 @@ const markContents = new WeakMap<Tile, Tile>();
 const reactMarkTile = (
   view: WrapperChildView,
   mark: Mark,
-  flags: number,
   dom: Element,
-  context: BuildContext,
-  fill: (tile: CompositeTile, content: ChildCursor, kept: boolean) => void,
-  kept: boolean
+  { flags, context, fill, kept }: MarkBuild
 ): Tile => {
   const { EltTile } = getTileClasses();
   const handle = shapeOfRoot(dom);
@@ -1074,7 +1093,7 @@ const wrappedTile = (wrapper: DecoElt, element: Element, shapeContext: ShapeCont
   const { inEditable, afterContent, keepShape, context } = shapeContext;
   const { words } = context;
   const [child] = wrapper.children;
-  if (child instanceof Elt) return shapeTile(child, null, 0, element, shapeContext);
+  if (child instanceof Elt) return shapeTile(child, null, element, shapeContext);
   if (child === undefined || child === 0 || typeof child == "string" || !isComponentWidget(child))
     throw new Error(`A ${words.name} wrapper wraps an element or a ${words.name} widget`);
   const flags = TileFlag.Point | TileFlag.NodeInner | afterContent;
@@ -1093,11 +1112,12 @@ const wrappedTile = (wrapper: DecoElt, element: Element, shapeContext: ShapeCont
 // are its structure, everything else is chrome.
 const reactShapeTile = (
   elt: DecoElt,
-  tag: DocNode.Tag | null,
-  length: number,
+  own: OwnNode,
   dom: Element,
   shapeContext: ShapeContext
 ): Tile => {
+  const tag = own?.tag ?? null;
+  const length = own?.length ?? 0;
   const { afterContent, container, blocks, fill, context } = shapeContext;
   const { EltTile } = getTileClasses();
   const { words } = context;
@@ -1150,12 +1170,17 @@ const reactShapeTile = (
       }
     }
   };
-  const build = (element: Element, own: DecoElt, tag: DocNode.Tag | null, flags: number): Tile => {
+  const build = (
+    element: Element,
+    structure: DecoElt,
+    tag: DocNode.Tag | null,
+    flags: number
+  ): Tile => {
     const previous = element.wgTile ?? null;
     const isContent = element == content && !handle.wrapper;
     const tile = isContent
-      ? EltTile.of(own, tag, flags, tag ? length : 0, element)
-      : ownTile(own, tag, flags, tag ? length : 0, element);
+      ? EltTile.of(structure, tag, flags, length, element)
+      : ownTile(structure, tag, flags, length, element);
     shapeTiles.add(tile);
     if (isContent) fillContent(tile, element, previous);
     else addStructure(tile, element);
@@ -1324,15 +1349,25 @@ type BuildOptions = {
   composition?: CompositionView | null;
 };
 
+// What an update redraws: the ranges `changes` covers, around the composition,
+// with the plots that replaced others.
+type Redraw = {
+  changes: readonly number[] | null;
+  composition: CompositionView | null;
+  replaced: WeakMap<Plot, Plot>;
+};
+
 // Lays out the document from Wordgard's decorations, keeping the layout of
-// plots outside the ranges `changes` redraws (all, without changes).
+// plots outside the ranges `redraw.changes` redraws (all, without changes).
 const layout = (
+  entry: Entry,
   state: GardState,
   decoSet: DecoSet,
-  changes: readonly number[] | null,
-  entry: Entry,
-  composition: CompositionView | null,
-  replaced: WeakMap<Plot, Plot>
+  { changes, composition, replaced }: Redraw = {
+    changes: null,
+    composition: null,
+    replaced: new WeakMap(),
+  }
 ) => {
   const previous = entry.composition;
   const composing = new Set<Plot>();
@@ -1356,13 +1391,15 @@ const layout = (
   );
 };
 
+// A framework's doc tile class, and what makes its renderer.
+export type DocTileKind<R extends Renderer> = { Tile: TileClass; create: RendererFactory<R> };
+
 // A content element's entry, with the renderer `create` makes for it, which
 // also commits the editor's measures' writes.
 const newEntry = <R extends Renderer>(
   dom: Element,
   wg: Wordgard,
-  Tile: TileClass,
-  create: RendererFactory<R>
+  { Tile, create }: DocTileKind<R>
 ) => {
   const store: RenderStore = { keys: new WeakMap(), pending: new Map() };
   const failures: Failures = { error: null, count: 0, built: 0 };
@@ -1402,7 +1439,7 @@ const firstLayout = (state: GardState, entry: Entry): Laid => {
   checkRenderable(state.doc, entry.renderer.words);
   addFreshKeys(entry.store.keys, state.doc);
   const decoSet = getDecoSet(state);
-  return { state, decoSet, views: layout(state, decoSet, null, entry, null, new WeakMap()) };
+  return { state, decoSet, views: layout(entry, state, decoSet) };
 };
 
 // What a renderer throws when it can't commit inside the flush (React, from
@@ -1412,8 +1449,7 @@ export class RefusedUpdate extends Error {}
 // A tree drawn by the renderer `create` makes for `dom`, as Wordgard's
 // DocTile.create draws one.
 export const createDocTile = (
-  Tile: TileClass,
-  create: RendererFactory<Renderer>,
+  kind: DocTileKind<Renderer>,
   state: GardState,
   dom: Element,
   wg: Wordgard
@@ -1421,10 +1457,9 @@ export const createDocTile = (
   if (!roots.has(dom)) {
     // Wordgard's own tests build trees in elements already drawn.
     dom.replaceChildren();
-    newEntry(dom, wg, Tile, create);
+    newEntry(dom, wg, kind);
   }
-  const { decoSet, views } = firstLayout(state, rootOf(dom));
-  return render(state, dom, decoSet, views, {
+  return render(dom, firstLayout(state, rootOf(dom)), {
     wg,
     old: null,
     changes: null,
@@ -1436,18 +1471,17 @@ export const createDocTile = (
 // the app mounts it, which then calls `mountDocTile`. Until then the tree is
 // empty; Wordgard doesn't flush an editor that isn't in the page.
 export const hostDocTile = (
-  Tile: TileClass,
-  create: RendererFactory<HostedRenderer>,
+  kind: DocTileKind<HostedRenderer>,
   state: GardState,
   dom: Element,
   wg: Wordgard
 ) => {
   dom.replaceChildren();
-  const { entry, renderer } = newEntry(dom, wg, Tile, create);
+  const { entry, renderer } = newEntry(dom, wg, kind);
   const laid = firstLayout(state, entry);
   entry.last = laid;
   renderer.prepare(state, laid.views);
-  return new Tile(state, dom, null, laid.decoSet);
+  return new kind.Tile(state, dom, null, laid.decoSet);
 };
 
 // Builds the tiles over what the app committed, for its first commit or a
@@ -1457,7 +1491,7 @@ export const mountDocTile = (dom: Element, wg: Wordgard, old: DocTile) => {
   throwRenderError(entry);
   const { last } = entry;
   if (!last) throw new Error("Nothing rendered to mount");
-  return build(last.state, dom, last.decoSet, last.views, {
+  return build(dom, last, {
     wg,
     old: old instanceof RenderedDocTile ? old : null,
     changes: null,
@@ -1468,17 +1502,12 @@ export const mountDocTile = (dom: Element, wg: Wordgard, old: DocTile) => {
 // Runs inside Wordgard's flush, where its DOM observer ignores mutations, so
 // the renderer commits synchronously here, with the state the hooks read. Then
 // builds the tiles.
-const render = (
-  state: GardState,
-  dom: Element,
-  decoSet: DecoSet,
-  views: readonly ChildView[],
-  options: BuildOptions
-) => {
+const render = (dom: Element, laid: Laid, options: BuildOptions) => {
+  const { state, views } = laid;
   const entry = rootOf(dom);
   const editor = editorOf(options.wg);
   const before = { state: editor.store.getState(), last: entry.last };
-  entry.last = { state, decoSet, views };
+  entry.last = laid;
   let takeBack = () => {};
   try {
     entry.renderer.commit(state, views, () => {
@@ -1499,16 +1528,14 @@ const render = (
   }
   throwRenderError(entry);
   entry.store.pending.clear();
-  return build(state, dom, decoSet, views, options);
+  return build(dom, laid, options);
 };
 
 // Builds the tiles over the DOM the renderer committed, puts widget DOM in
 // place, and connects and disconnects widgets as Wordgard's updateRanges does.
 const build = (
-  state: GardState,
   dom: Element,
-  decoSet: DecoSet,
-  views: readonly ChildView[],
+  { state, decoSet, views }: Laid,
   { wg, old, changes, dirty, composition = null }: BuildOptions
 ) => {
   const entry = rootOf(dom);
@@ -1533,7 +1560,14 @@ const build = (
   };
   // Wordgard's content element stays; the renderer's children in it only in
   // an update (a mount draws them anew).
-  addChildTiles(tile, state.doc, views, cursor, context, widgetPool(old), 0, !!changes && !!old);
+  addChildTiles(tile, views, {
+    plot: state.doc,
+    cursor,
+    context,
+    pool: widgetPool(old),
+    pos: 0,
+    kept: !!changes && !!old,
+  });
   if (holdsBlocks(state.doc)) addBlockSeparators(tile, cursor, context);
   finish(cursor, context);
   for (const stray of context.strays) if (!context.taken.has(stray)) stray.remove();
@@ -1558,6 +1592,7 @@ export class RenderedDocTile extends DocTile {
 
   // Wordgard's own `update` diffs the decorations and calls this with the
   // ranges to redraw, decoration changes included.
+  // eslint-disable-next-line max-params -- Wordgard's DocTile.updateRanges, which this overrides
   updateRanges(
     state: GardState,
     decoSet: DecoSet,
@@ -1583,13 +1618,17 @@ export class RenderedDocTile extends DocTile {
       checkRenderable(state.doc, entry.renderer.words);
       addFreshKeys(entry.store.keys, state.doc);
       entry.store.pending.clear();
-      const views = layout(state, decoSet, null, entry, null, new WeakMap());
-      return render(state, this.dom, decoSet, views, {
-        wg,
-        old: this,
-        changes: null,
-        dirty: new Set(),
-      });
+      const views = layout(entry, state, decoSet);
+      return render(
+        this.dom,
+        { state, decoSet, views },
+        {
+          wg,
+          old: this,
+          changes: null,
+          dirty: new Set(),
+        }
+      );
     }
     const previous = entry.composition;
     if (keepsAll(changes) && !info && !previous) {
@@ -1603,7 +1642,7 @@ export class RenderedDocTile extends DocTile {
     checkRenderable(state.doc, entry.renderer.words);
     const composition = info ? compositionView(state.doc, info, changes, entry.rendered) : null;
     const replaced = mapKeys(entry.store.keys, this.state.doc, state.doc, changes);
-    const views = layout(state, decoSet, changes, entry, composition, replaced);
+    const views = layout(entry, state, decoSet, { changes, composition, replaced });
     const node = composition?.node ?? null;
     const dirty = restore(this, node);
     // A composition that's over: the renderer's node gets back what it
@@ -1612,13 +1651,17 @@ export class RenderedDocTile extends DocTile {
       if (previous.rendered) previous.node.nodeValue = previous.rendered.text;
       else previous.node.remove();
     }
-    return render(state, this.dom, decoSet, views, {
-      wg,
-      old: this,
-      changes,
-      dirty,
-      composition,
-    });
+    return render(
+      this.dom,
+      { state, decoSet, views },
+      {
+        wg,
+        old: this,
+        changes,
+        dirty,
+        composition,
+      }
+    );
   }
 }
 
@@ -1708,10 +1751,17 @@ const rebuildShape = (old: Tile, wg: Wordgard) => {
   const fill = (tile: CompositeTile, cursor: ChildCursor, pool: WidgetPool) => {
     if (oldContent && oldContent.dom == tile.dom) keepContent(oldContent, tile, cursor, context);
     else if (node.isPlot && children)
-      addChildTiles(tile, node, children, cursor, context, pool, contentStart, false);
+      addChildTiles(tile, children, {
+        plot: node,
+        cursor,
+        context,
+        pool,
+        pos: contentStart,
+        kept: false,
+      });
   };
   const tag = node.isPlot ? node.tag : node;
-  const tile = shapeTile(shape, tag, node.length, elementOf(dom, node.name), {
+  const tile = shapeTile(shape, { tag, length: node.length }, elementOf(dom, node.name), {
     inEditable: true,
     container: isContainer(node),
     blocks: holdsBlocks(node),
@@ -1740,20 +1790,19 @@ const rebuildMark = (old: Tile, wg: Wordgard) => {
       keepContent(oldContent, tile, cursor, context);
       return;
     }
-    addChildTiles(
-      tile,
+    addChildTiles(tile, view.children, {
       plot,
-      view.children,
       cursor,
       context,
-      widgetPool(oldContent ?? null),
+      pool: widgetPool(oldContent ?? null),
       pos,
-      false
-    );
+      kept: false,
+    });
     if (holdsBlocks(plot)) addBlockSeparators(tile, cursor, context);
   };
   const flags = old.flags & (TileFlag.Wrapper | TileFlag.Spanning);
-  const tile = reactMarkTile(view, mark, flags, elementOf(dom, "a mark"), context, fill, false);
+  const element = elementOf(dom, "a mark");
+  const tile = reactMarkTile(view, mark, element, { flags, context, fill, kept: false });
   markViews.set(tile, found);
   replaceTile(old, tile, context);
 };

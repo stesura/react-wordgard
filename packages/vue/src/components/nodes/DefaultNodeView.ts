@@ -58,13 +58,15 @@ type NodeDraw = {
   wrapped: boolean;
 };
 
+// Where a part is drawn: its key among its siblings, the ref to its element,
+// and whether it's the node's root.
+type PartPlace = { key?: number; ref?: DOMRef; root?: boolean };
+
 const renderShape = (
   draw: NodeDraw,
   shape: DecoElt,
   inEditable: boolean,
-  key?: number,
-  ref?: DOMRef,
-  root = false
+  { key, ref, root = false }: PartPlace = {}
 ): VNode => {
   const { node, selected } = draw;
   const part = shapePart(shape, inEditable, vueWords);
@@ -86,7 +88,7 @@ const renderShape = (
   elt.children.forEach((child, i) => {
     if (child === 0) children.push(...(draw.views ? draw.content(draw.views) : []));
     else if (typeof child == "string") children.push(createVNode(Text, { key: i }, child));
-    else if (child instanceof Elt) children.push(renderShape(draw, child, inner, i));
+    else if (child instanceof Elt) children.push(renderShape(draw, child, inner, { key: i }));
     else if (isComponentWidget(child))
       children.push(h(WidgetView, { key: i, widget: child, selected }));
   });
@@ -107,24 +109,25 @@ const renderWrapped = (
 ): VNode => {
   const child = wrappedPart(wrapper, draw.node, vueWords);
   return child instanceof Elt
-    ? renderShape(draw, child, inEditable, undefined, ref)
+    ? renderShape(draw, child, inEditable, { ref })
     : h(WidgetView, { widget: child, selected: draw.selected, outerRef: ref });
 };
 
-// `widgetRef` gets the root of a node drawn as a Vue widget, `ref` any other.
+// `widgetRef` gets the root of a node drawn as a Vue widget, `rootRef` any
+// other.
+type NodeRefs = { readonly rootRef: DOMRef; readonly widgetRef: DOMRef };
+
 // Only element shapes and Vue widgets get a DefaultNodeView (ChildNodeViews).
 const drawView = (
   { node, shape, children }: NodeView,
   wrapped: boolean,
-  ref: DOMRef,
-  widgetRef: DOMRef,
-  content: Content,
-  fresh: Content
+  { rootRef, widgetRef }: NodeRefs,
+  { content, fresh }: { content: Content; fresh: Content }
 ): VNode => {
   if (!(shape instanceof Elt)) return h(WidgetView, { widget: shape, outerRef: widgetRef });
   const views = node.isPlot ? children : null;
   const draw = { node, views, content, fresh, selected: shapeSelected(shape), wrapped };
-  return renderShape(draw, shape, true, undefined, ref, true);
+  return renderShape(draw, shape, true, { ref: rootRef, root: true });
 };
 
 export const DefaultNodeView = defineComponent(
@@ -142,9 +145,12 @@ export const DefaultNodeView = defineComponent(
       root.root = dom;
       if (wrapped) drawnRoot(dom);
     };
-    const rootRef: DOMRef = (dom) => {
-      viewRoot(dom);
-      widgetRef(dom);
+    const refs: NodeRefs = {
+      rootRef: (dom) => {
+        viewRoot(dom);
+        widgetRef(dom);
+      },
+      widgetRef,
     };
     // Its cell's view, which the cell's listener sets inside the flush. One
     // per node: a hook's state would cost each a watcher.
@@ -184,7 +190,7 @@ export const DefaultNodeView = defineComponent(
         content = { shape, list: next };
         return next.vnodes;
       };
-      const drawing = () => drawView(view, wrapped, rootRef, widgetRef, list, props.content);
+      const drawing = () => drawView(view, wrapped, refs, { content: list, fresh: props.content });
       if (!components) return drawing();
       if (nodeProps.node != view.node) nodeProps = { node: view.node, getPos };
       return h(NodeWrapperView, { components, index: 0, nodeProps, draw: drawing });

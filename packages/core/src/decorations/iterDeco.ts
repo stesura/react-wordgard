@@ -137,8 +137,13 @@ const isFlat = (plot: Plot, views: readonly ChildView[], head: number, tail: num
 };
 
 // Where a plot's parent's content starts, now and in the old document (null
-// when the parent is new).
-type ParentStart = { readonly start: number; readonly oldStart: number | null };
+// when the parent is new), and whether to lay the plot out `fresh`: without its
+// old layouts, and what it holds.
+type Nesting = {
+  readonly start: number;
+  readonly oldStart: number | null;
+  readonly fresh: boolean;
+};
 
 // The keys of a plot's React point widgets, by position. Each keeps the key of
 // an old one its position maps to, as Wordgard keeps an old widget there
@@ -252,6 +257,7 @@ const layoutWalker = (walk: Walk): DecoWalker => {
       return false;
     },
     leave: () => {},
+    // eslint-disable-next-line max-params -- Wordgard's DecoWalker.node, with the position our copy adds
     node: (node, shape, wrappers, partial, pos) => {
       if (partial !== undefined)
         throw new Error(`${context.words.library} can't render part of ${node.name}`);
@@ -319,15 +325,14 @@ const moveLayouts = (
 };
 
 // A plot's content, from position `start`, for plots whose shape has a hole.
-// `fresh` lays it out without its old layouts, and what it holds.
 export const iterDeco = (
   context: LayoutContext,
   plot: Plot,
   start: number,
-  parent: ParentStart = { start: 0, oldStart: 0 },
-  fresh = false
+  parent: Nesting = { start: 0, oldStart: 0, fresh: false }
 ): readonly ChildView[] => {
   const { changes } = context;
+  const { fresh } = parent;
   const end = start + plot.contentLength;
   const oldStartOf = (layout: Layout | undefined) =>
     layout && parent.oldStart !== null ? parent.oldStart + layout.offset : null;
@@ -385,7 +390,7 @@ export const iterDeco = (
   else context.deco.walk(from, true, to, walker);
   const { views } = walk;
   for (const { view, plot, pos, fresh } of walk.plots)
-    view.children = iterDeco(context, plot, pos + 1, { start, oldStart }, fresh);
+    view.children = iterDeco(context, plot, pos + 1, { start, oldStart, fresh });
   if (old && tail) {
     views.push(...old.views.slice(old.views.length - tail));
     moveLayouts(context, content.slice(middle), to, start);

@@ -155,10 +155,10 @@ const reactPortal =
 
 export class ReactDocTile extends RenderedDocTile {
   static create = (state: GardState, dom: Element, wg: Wordgard) =>
-    createDocTile(ReactDocTile, reactRoot, state, dom, wg);
+    createDocTile({ Tile: ReactDocTile, create: reactRoot }, state, dom, wg);
 
   // For an editor WordgardEditor hosts: React draws the document when
   // WordgardDoc mounts its portal, which then calls `mount`.
   static host = (state: GardState, dom: Element, wg: Wordgard, mount: () => void) =>
-    hostDocTile(ReactDocTile, reactPortal(mount), state, dom, wg);
+    hostDocTile({ Tile: ReactDocTile, create: reactPortal(mount) }, state, dom, wg);
 }
