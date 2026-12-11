@@ -1,3 +1,9 @@
+## Unreleased
+
+### Bug fixes
+
+A widget, shape, mark or wrapper component that replaces its root element from its own state (a `v-if` at its top, another `:key`) keeps the new root after its parent drew it again (a widget given another value): the root's ref was dropped, so the next flush put the old root back, blurring a field focused in the new one.
+
 ## 0.4.8 (2026-12-04)
 
 No changes of its own: released with the other packages.
