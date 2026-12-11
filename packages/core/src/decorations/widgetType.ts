@@ -29,26 +29,33 @@ const defineWidgetType = <Param>({
 // Wordgard, given a component widget, draws this.
 const placeholder = () => document.createElement("span");
 
+type SpecWithoutRender<Param> = Omit<Widget.Spec<Param>, "render"> & {
+  render?: Widget.Spec<Param>["render"];
+};
+
 // What every renderer's createWidgetType keeps: each type's draw (its
 // component) and the root element its DecorationRoot draws. `render` is for
 // the tests comparing a renderer with plain Wordgard.
 export const widgetRegistry = <Draw>() => {
   const types = new WeakMap<Widget.Type<unknown>, { draw: Draw; element: string }>();
+  const define = <Param>(
+    { render = placeholder, ...spec }: SpecWithoutRender<Param>,
+    draw: (type: Widget.Type<Param>) => Draw,
+    element = "span"
+  ): Widget.Type<Param> => {
+    const type = defineWidgetType<Param>({ ...spec, render });
+    types.set(type, { draw: draw(type), element });
+    return type;
+  };
   return {
-    define: <Param>(
-      {
-        render = placeholder,
-        ...spec
-      }: Omit<Widget.Spec<Param>, "render"> & {
-        render?: Widget.Spec<Param>["render"];
-      },
-      draw: (type: Widget.Type<Param>) => Draw,
-      element = "span"
-    ): Widget.Type<Param> => {
-      const type = defineWidgetType<Param>({ ...spec, render });
-      types.set(type, { draw: draw(type), element });
-      return type;
-    },
+    define,
+    // For a renderer whose draw is the component itself (Vue's, Svelte's).
+    create: <Param>({
+      component,
+      element,
+      ...spec
+    }: SpecWithoutRender<Param> & { component: Draw; element?: string }): Widget.Type<Param> =>
+      define(spec, () => component, element),
     drawOf: (widget: Widget) => types.get(widget.type)?.draw ?? null,
     elementOf: (widget: Widget) => types.get(widget.type)?.element ?? "span",
   };

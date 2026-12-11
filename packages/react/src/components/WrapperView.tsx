@@ -1,19 +1,16 @@
 // Like ShapeView, no effects: ReactDocTile builds the tiles over what it commits.
-import React, { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import type { Node } from "wordgard/doc";
 
-import { DecorationContext } from "../contexts/DecorationContext.js";
 import {
   type DecoElt,
   createDecorationHandlers,
   createWrapperHandle,
   decorationRoot,
   nodePos,
-  shapeAttributes,
 } from "@stesura/wordgard-view";
 import { drawWrapper } from "../decorations/ReactWrapperType.js";
-import { DecorationRootContext } from "../contexts/DecorationRootContext.js";
-import { componentProps, useAttrsRecord } from "../helpers/index.js";
+import { useDecorationRoot } from "./useDecorationRoot.js";
 import { mergeRefs } from "../helpers/refs.js";
 
 type Props = {
@@ -32,22 +29,12 @@ export const WrapperView = ({ elt, node, wrapped, selected, outerRef }: Props) =
     () => mergeRefs(ref, outerRef, decorationRoot(handlers)),
     [ref, outerRef, handlers]
   );
-  const decoration = useMemo(() => ({ handlers, selected }), [handlers, selected]);
-  const attrs = useAttrsRecord(shapeAttributes(elt));
-  const root = useMemo(
-    () => ({ tagName: elt.tagName, attrs, ref: rootRef }),
-    [elt.tagName, attrs, rootRef]
-  );
-  return (
-    <DecorationContext.Provider value={decoration}>
-      <DecorationRootContext.Provider value={root}>
-        {drawWrapper(elt, {
-          attrs: componentProps(attrs),
-          nodeProps: { node, getPos: handlers.getPos },
-          children: wrapped(wrappedRef),
-          ref: rootRef,
-        })}
-      </DecorationRootContext.Provider>
-    </DecorationContext.Provider>
+  const { attrs, provide } = useDecorationRoot(elt, rootRef, handlers, selected);
+  return provide(
+    drawWrapper(elt, {
+      attrs,
+      ref: rootRef,
+      own: { nodeProps: { node, getPos: handlers.getPos }, children: wrapped(wrappedRef) },
+    })
   );
 };

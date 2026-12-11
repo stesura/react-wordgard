@@ -4,16 +4,14 @@
 import {
   type AllHTMLAttributes,
   type ComponentType,
-  type HTMLProps,
   type ReactElement,
   type ReactNode,
   type RefAttributes,
   type RefCallback,
-  createElement,
 } from "react";
 import type { Node as DocNode, Elt } from "wordgard/doc";
 
-import { takesRef } from "../helpers/refs.js";
+import { type DrawProps, drawComponent } from "../helpers/refs.js";
 import { type ComponentShape, componentRegistry, defineShape } from "@stesura/wordgard-view";
 
 /**
@@ -40,16 +38,11 @@ export type ShapeComponentProps<E extends Element = HTMLElement> =
  */
 export type ReactShape = ComponentShape;
 
-type DrawProps = {
-  attrs: HTMLProps<HTMLElement>;
-  nodeProps: ShapeComponentProps["nodeProps"];
-  children: ReactNode;
-  ref: RefCallback<Element>;
-};
+type Own = Pick<ShapeComponentProps, "nodeProps" | "children">;
 
 const shapes = componentRegistry<
   ReturnType<typeof defineShape>,
-  (props: DrawProps) => ReactElement
+  (props: DrawProps<Own>) => ReactElement
 >(defineShape, "React shape");
 
 /**
@@ -58,14 +51,6 @@ const shapes = componentRegistry<
  */
 export const createShape = <E extends Element = HTMLElement>(
   component: ComponentType<ShapeComponentProps<E>>
-): ReactShape =>
-  shapes.register(component, ({ attrs, nodeProps, children, ref }) =>
-    createElement(component, {
-      ...attrs,
-      ref: takesRef(component) ? ref : undefined,
-      nodeProps,
-      children,
-    })
-  ).shape;
+): ReactShape => shapes.register(component, drawComponent(component)).shape;
 
-export const drawShape = (elt: Elt<unknown>, props: DrawProps) => shapes.drawOf(elt)(props);
+export const drawShape = (elt: Elt<unknown>, props: DrawProps<Own>) => shapes.drawOf(elt)(props);

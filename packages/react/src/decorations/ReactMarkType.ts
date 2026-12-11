@@ -3,16 +3,14 @@
 import {
   type AllHTMLAttributes,
   type ComponentType,
-  type HTMLProps,
   type ReactElement,
   type ReactNode,
   type RefAttributes,
   type RefCallback,
-  createElement,
 } from "react";
 import type { Elt, Mark } from "wordgard/doc";
 
-import { takesRef } from "../helpers/refs.js";
+import { type DrawProps, drawComponent } from "../helpers/refs.js";
 import { type MarkShape, componentRegistry, defineMarkShape } from "@stesura/wordgard-view";
 
 /**
@@ -36,16 +34,11 @@ export type MarkShapeOptions = {
   element?: string;
 };
 
-type DrawProps = {
-  attrs: HTMLProps<HTMLElement>;
-  markProps: MarkComponentProps["markProps"];
-  children: ReactNode;
-  ref: RefCallback<Element>;
-};
+type Own = Pick<MarkComponentProps, "markProps" | "children">;
 
 const marks = componentRegistry<
   ReturnType<typeof defineMarkShape>,
-  (props: DrawProps) => ReactElement
+  (props: DrawProps<Own>) => ReactElement
 >(defineMarkShape, "React mark");
 
 /**
@@ -54,16 +47,6 @@ const marks = componentRegistry<
 export const createMarkShape = <E extends Element = HTMLElement>(
   component: ComponentType<MarkComponentProps<E>>,
   { element = "span" }: MarkShapeOptions = {}
-): MarkShape =>
-  marks
-    .register(component, ({ attrs, markProps, children, ref }) =>
-      createElement(component, {
-        ...attrs,
-        ref: takesRef(component) ? ref : undefined,
-        markProps,
-        children,
-      })
-    )
-    .shape(element);
+): MarkShape => marks.register(component, drawComponent(component)).shape(element);
 
-export const drawMark = (elt: Elt<unknown>, props: DrawProps) => marks.drawOf(elt)(props);
+export const drawMark = (elt: Elt<unknown>, props: DrawProps<Own>) => marks.drawOf(elt)(props);

@@ -132,16 +132,24 @@ export const createHolder = (target: Element, words: Words, drain: () => void): 
   const errors = new WeakMap<Mounted, (error: unknown) => void>();
   const observer = new MutationObserver(sort);
   observer.observe(holder, { childList: true });
+  const mountAtEnd = (
+    drawn: Drawn,
+    context: Map<unknown, unknown>,
+    onerror: (error: unknown) => void
+  ) => {
+    const anchor = holder.appendChild(target.ownerDocument.createTextNode(""));
+    const state = box(drawn);
+    const instance = mount(Decoration, {
+      target,
+      anchor,
+      props: { drawn: state, onerror },
+      context,
+    });
+    return { anchor, state, instance };
+  };
   return {
     mount: (drawn, what, context, onerror) => {
-      const anchor = holder.appendChild(target.ownerDocument.createTextNode(""));
-      const state = box(drawn);
-      const instance = mount(Decoration, {
-        target,
-        anchor,
-        props: { drawn: state, onerror },
-        context,
-      });
+      const { anchor, state, instance } = mountAtEnd(drawn, context, onerror);
       const roots = rootsBefore(anchor);
       const [root] = roots;
       const destroy = () => {
@@ -181,14 +189,7 @@ export const createHolder = (target: Element, words: Words, drain: () => void): 
       return mounted;
     },
     mountBare: (drawn, context, onerror) => {
-      const anchor = holder.appendChild(target.ownerDocument.createTextNode(""));
-      const state = box(drawn);
-      const instance = mount(Decoration, {
-        target,
-        anchor,
-        props: { drawn: state, onerror },
-        context,
-      });
+      const { anchor, state, instance } = mountAtEnd(drawn, context, onerror);
       const destroy = () => {
         bare.delete(anchor);
         void unmount(instance);

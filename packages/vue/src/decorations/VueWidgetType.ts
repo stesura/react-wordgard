@@ -24,20 +24,14 @@ export type WidgetTypeSpec<Param> = Omit<Widget.Spec<Param>, "render"> & {
 
 const widgets = widgetRegistry<Component>();
 
-const define = <Param>({
-  component,
-  element,
-  ...spec
-}: WidgetTypeSpec<Param> & Partial<Pick<Widget.Spec<Param>, "render">>): Widget.Type<Param> =>
-  widgets.define(spec, () => component, element);
-
 /** A widget type whose widgets, `type.of(value)`, the component draws. */
-export const createWidgetType: <Param>(spec: WidgetTypeSpec<Param>) => Widget.Type<Param> = define;
+export const createWidgetType: <Param>(spec: WidgetTypeSpec<Param>) => Widget.Type<Param> =
+  widgets.create;
 
 // For the tests comparing the view with plain Wordgard, which draws `render`.
 export const createWidgetTypeWithRender: <Param>(
   spec: WidgetTypeSpec<Param> & Pick<Widget.Spec<Param>, "render">
-) => Widget.Type<Param> = define;
+) => Widget.Type<Param> = widgets.create;
 
 // The widget's component, with `attrs` for its root.
 export const drawWidget = (widget: Widget, attrs: Record<string, string>) => {

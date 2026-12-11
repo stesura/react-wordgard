@@ -1,9 +1,8 @@
 // Named after react-prosemirror's ReactNodeView, for Wordgard: draws a React shape's component. Its
 // own commits are sorted out of Wordgard's DOM observer (`sortRecords`).
-import React, { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import type { Node } from "wordgard/doc";
 
-import { DecorationContext } from "../contexts/DecorationContext.js";
 import {
   type DecoElt,
   atomRef,
@@ -11,11 +10,9 @@ import {
   createShapeHandle,
   decorationRoot,
   nodePos,
-  shapeAttributes,
 } from "@stesura/wordgard-view";
 import { drawShape } from "../decorations/ReactShapeType.js";
-import { DecorationRootContext } from "../contexts/DecorationRootContext.js";
-import { componentProps, useAttrsRecord } from "../helpers/index.js";
+import { useDecorationRoot } from "./useDecorationRoot.js";
 import { mergeRefs } from "../helpers/refs.js";
 
 type Props = {
@@ -35,22 +32,12 @@ export const ShapeView = ({ elt, node, content, selected, outerRef }: Props) => 
     () => mergeRefs(ref, outerRef, decorationRoot(handlers), atomRef(handle, atom)),
     [ref, outerRef, handlers, handle, atom]
   );
-  const decoration = useMemo(() => ({ handlers, selected }), [handlers, selected]);
-  const attrs = useAttrsRecord(shapeAttributes(elt));
-  const root = useMemo(
-    () => ({ tagName: elt.tagName, attrs, ref: rootRef }),
-    [elt.tagName, attrs, rootRef]
-  );
-  return (
-    <DecorationContext.Provider value={decoration}>
-      <DecorationRootContext.Provider value={root}>
-        {drawShape(elt, {
-          attrs: componentProps(attrs),
-          nodeProps: { node, getPos: handlers.getPos, contentDOMRef },
-          children: content,
-          ref: rootRef,
-        })}
-      </DecorationRootContext.Provider>
-    </DecorationContext.Provider>
+  const { attrs, provide } = useDecorationRoot(elt, rootRef, handlers, selected);
+  return provide(
+    drawShape(elt, {
+      attrs,
+      ref: rootRef,
+      own: { nodeProps: { node, getPos: handlers.getPos, contentDOMRef }, children: content },
+    })
   );
 };

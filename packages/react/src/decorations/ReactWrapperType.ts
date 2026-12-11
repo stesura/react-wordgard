@@ -3,16 +3,13 @@
 import {
   type AllHTMLAttributes,
   type ComponentType,
-  type HTMLProps,
   type ReactElement,
   type ReactNode,
   type RefAttributes,
-  type RefCallback,
-  createElement,
 } from "react";
 import type { Node as DocNode, Elt } from "wordgard/doc";
 
-import { takesRef } from "../helpers/refs.js";
+import { type DrawProps, drawComponent } from "../helpers/refs.js";
 import { componentRegistry, defineWrapper } from "@stesura/wordgard-view";
 
 /**
@@ -36,32 +33,18 @@ export type WrapperOptions = {
   element?: string;
 };
 
-type DrawProps = {
-  attrs: HTMLProps<HTMLElement>;
-  nodeProps: WrapperComponentProps["nodeProps"];
-  children: ReactNode;
-  ref: RefCallback<Element>;
-};
+type Own = Pick<WrapperComponentProps, "nodeProps" | "children">;
 
 const wrappers = componentRegistry<
   ReturnType<typeof defineWrapper>,
-  (props: DrawProps) => ReactElement
+  (props: DrawProps<Own>) => ReactElement
 >(defineWrapper, "React wrapper");
 
 /** A wrapper, for `Decoration.Tag.wrapper` and `Decoration.Point.wrapper`. */
 export const createWrapper = <E extends Element = HTMLElement>(
   component: ComponentType<WrapperComponentProps<E>>,
   { element = "div" }: WrapperOptions = {}
-): Elt =>
-  wrappers
-    .register(component, ({ attrs, nodeProps, children, ref }) =>
-      createElement(component, {
-        ...attrs,
-        ref: takesRef(component) ? ref : undefined,
-        nodeProps,
-        children,
-      })
-    )
-    .elt(element);
+): Elt => wrappers.register(component, drawComponent(component)).elt(element);
 
-export const drawWrapper = (elt: Elt<unknown>, props: DrawProps) => wrappers.drawOf(elt)(props);
+export const drawWrapper = (elt: Elt<unknown>, props: DrawProps<Own>) =>
+  wrappers.drawOf(elt)(props);
