@@ -1,3 +1,7 @@
+## 0.4.9 (2026-12-11)
+
+No changes of its own: released with the other packages.
+
 ## 0.4.8 (2026-12-04)
 
 ### Bug fixes
