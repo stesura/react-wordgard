@@ -17,7 +17,7 @@
       "count": 12
     },
     "sonarjs/cognitive-complexity": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/react/src/components/nodes/DefaultNodeView.tsx": {

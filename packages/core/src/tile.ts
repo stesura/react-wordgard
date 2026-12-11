@@ -755,6 +755,57 @@ type ShapeContext = {
   context: BuildContext;
 };
 
+// Wordgard's flags for a shape's element: the node's own (`own`), an atom
+// without a hole; structure inside it, a point without one.
+const shapeFlags = (hasContent: boolean, own: boolean) =>
+  own ? (hasContent ? 0 : TileFlag.Atom) : TileFlag.NodeInner | (hasContent ? 0 : TileFlag.Point);
+
+// What a shape's widgets are built with: `previous`, the tiles its element
+// had, `inEditable`, whether they sit in editable content.
+type ShapeWidgets = {
+  cursor: ChildCursor;
+  context: BuildContext;
+  previous: readonly Tile[];
+  keepShape: boolean;
+  inEditable: boolean;
+};
+
+// A React widget in a shape: kept in a kept shape.
+const componentWidgetTile = (
+  widget: Widget,
+  flags: number,
+  { cursor, context, keepShape, inEditable }: ShapeWidgets
+) => {
+  const { WidgetTile } = getTileClasses();
+  const keep = (old: WidgetTile) => keepShape && old.isNodeInner && old.widget.eq(widget);
+  return reactWidgetTile(
+    cursor.next(),
+    context,
+    keep,
+    (dom) =>
+      new WidgetTile(widget, null, flags | (inEditable ? uneditableFlag(widget, dom) : 0), dom)
+  );
+};
+
+// A widget in a shape: kept whole in a kept shape, else an equal one's DOM is
+// used again (findReusableTile) and connected anew.
+const nativeWidgetTile = (
+  widget: Widget,
+  flags: number,
+  { cursor, context, previous, keepShape, inEditable }: ShapeWidgets
+) => {
+  const old = findWidget(previous, context, (tile) => tile.isNodeInner && tile.widget.eq(widget));
+  if (old && keepShape) {
+    context.reused.set(old, Reused.Full);
+    return placeWidget(old, cursor, context, false);
+  }
+  if (old) context.reused.set(old, Reused.DOM);
+  const dom = old ? old.dom : widget.render(context.wg);
+  const { WidgetTile } = getTileClasses();
+  const flag = inEditable ? uneditableFlag(widget, dom) : 0;
+  return placeWidget(new WidgetTile(widget, null, flags | flag, dom), cursor, context, true);
+};
+
 // Wordgard's buildNodeShape: the node's own tile (with `tag`) or a tile for
 // structure inside its shape (`tag` null).
 const shapeTile = (
@@ -772,15 +823,19 @@ const shapeTile = (
   const { EltTile, WidgetTile } = getTileClasses();
   const previous = dom.wgTile ?? null;
   const { shape: elt, inEditable: inner, flag } = uneditable(shape, inEditable);
-  const flags = tag
-    ? elt.hasContent
-      ? 0
-      : TileFlag.Atom
-    : TileFlag.NodeInner | (elt.hasContent ? 0 : TileFlag.Point);
+  const flags = shapeFlags(elt.hasContent, !!tag);
   const tile = EltTile.of(elt, tag, flags | flag | afterContent, tag ? length : 0, dom);
   const cursor = childCursor(dom, context.words);
+  const widgets: ShapeWidgets = {
+    cursor,
+    context,
+    previous: previous?.children ?? [],
+    keepShape,
+    inEditable: inner,
+  };
   let after = 0;
   for (const child of elt.children) {
+    const pointFlags = TileFlag.Point | TileFlag.NodeInner | after;
     if (child === 0) {
       tile.flags |= TileFlag.PlotContent;
       fill(tile, cursor, widgetPool(previous));
@@ -788,39 +843,14 @@ const shapeTile = (
     } else if (typeof child == "string") {
       const text = cursor.next();
       if (!(text instanceof Text)) throw new Error("Expected a text node in a shape");
-      const flags = TileFlag.Point | TileFlag.NodeInner | after;
-      tile.addChild(synced(new WidgetTile(Widget.text.of(child), null, flags, text)));
+      tile.addChild(synced(new WidgetTile(Widget.text.of(child), null, pointFlags, text)));
     } else if (child instanceof Elt) {
       const inside = { ...shapeContext, inEditable: inner, afterContent: after };
       tile.addChild(shapeTile(child, null, 0, elementOf(cursor.next(), child.tagName), inside));
     } else if (isComponentWidget(child)) {
-      const flags = TileFlag.Point | TileFlag.NodeInner | after;
-      const keep = (old: WidgetTile) => keepShape && old.isNodeInner && old.widget.eq(child);
-      const widget = reactWidgetTile(
-        cursor.next(),
-        context,
-        keep,
-        (dom) => new WidgetTile(child, null, flags | (inner ? uneditableFlag(child, dom) : 0), dom)
-      );
-      tile.addChild(widget);
+      tile.addChild(componentWidgetTile(child, pointFlags, widgets));
     } else {
-      // A widget in the shape: kept whole in a kept shape, else an equal one's
-      // DOM is used again (findReusableTile) and connected anew.
-      const old = findWidget(
-        previous?.children ?? [],
-        context,
-        (tile) => tile.isNodeInner && tile.widget.eq(child)
-      );
-      if (old && keepShape) {
-        context.reused.set(old, Reused.Full);
-        tile.addChild(placeWidget(old, cursor, context, false));
-        continue;
-      }
-      if (old) context.reused.set(old, Reused.DOM);
-      const dom = old ? old.dom : child.render(context.wg);
-      const flags =
-        TileFlag.Point | TileFlag.NodeInner | after | (inner ? uneditableFlag(child, dom) : 0);
-      tile.addChild(placeWidget(new WidgetTile(child, null, flags, dom), cursor, context, true));
+      tile.addChild(nativeWidgetTile(child, pointFlags, widgets));
     }
   }
   if (tile.flags & TileFlag.PlotContent && shapeContext.blocks)
@@ -1125,9 +1155,8 @@ const reactShapeTile = (
   // Without a hole (a wrapper around an atom), Wordgard's flags for a shape
   // without content.
   const hole = elt.hasContent;
-  const innerFlags = TileFlag.NodeInner | (hole ? 0 : TileFlag.Point);
-  const flags = tag ? (hole ? 0 : TileFlag.Atom) : innerFlags;
-  return build(dom, elt, tag, flags | flag | afterContent);
+  const innerFlags = shapeFlags(hole, false);
+  return build(dom, elt, tag, shapeFlags(hole, !!tag) | flag | afterContent);
 };
 
 // Takes the widget DOM under `tile` out of the page, unless it's in `keep`.
