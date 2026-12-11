@@ -6,14 +6,8 @@ export {
   type DecorationHandlers,
   decorationRoot,
 } from "./decorations/decorationHandlers.js";
-export {
-  type ChildView,
-  type NodeView,
-  shapeOf,
-  uneditable,
-  VOID,
-  type WrapperView,
-} from "./decorations/iterDeco.js";
+export { type ChildView, type NodeView, type WrapperView } from "./decorations/childViews.js";
+export { shapeOf } from "./decorations/sameViews.js";
 export { componentRegistry } from "./decorations/componentRegistry.js";
 export { defineMarkShape, isComponentMark, type MarkShape } from "./decorations/markType.js";
 export {
@@ -32,7 +26,14 @@ export {
   shapeAttributes,
 } from "./decorations/shapeType.js";
 export { rootReplaced } from "./decorations/replacedRoots.js";
-export { type ShapePart, shapePart, shapeSelected, wrappedPart } from "./decorations/shapeParts.js";
+export {
+  type ShapePart,
+  shapePart,
+  shapeSelected,
+  uneditable,
+  VOID,
+  wrappedPart,
+} from "./decorations/shapeParts.js";
 export { isComponentWidget, widgetRegistry, widgetRoot } from "./decorations/widgetType.js";
 export { defineWrapper } from "./decorations/wrapperType.js";
 export {

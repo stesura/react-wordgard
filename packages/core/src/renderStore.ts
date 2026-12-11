@@ -1,11 +1,11 @@
 // Named after our react-prosemirror fork's RenderStoreContext, rewritten for Wordgard: one object
 // per content element, which the doc tile writes inside the flush. No longer a React context:
 // nothing read it from one, and the cells are the renderer's to use.
-import type { NodeView } from "./decorations/iterDeco.js";
+import type { NodeView } from "./decorations/childViews.js";
 import type { ReactKeys } from "./reactKeys.js";
 
 // A node view's place in its list, kept while the node keeps its key there
-// (iterDeco's keepSame). Its component (DefaultNodeView) reads its view from
+// (keepSame, in sameViews.ts). Its component (DefaultNodeView) reads its view from
 // it and listens to it, so a list whose shape didn't change isn't rendered
 // again for one of its nodes to be.
 export type NodeCell = {

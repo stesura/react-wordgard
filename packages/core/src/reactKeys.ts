@@ -5,7 +5,7 @@ import type { Node, Plot } from "wordgard/doc";
 import type { Widget } from "wordgard/editor";
 
 import { mapNodePos, unchangedEnds } from "./changes.js";
-import type { ChildView } from "./decorations/iterDeco.js";
+import type { ChildView } from "./decorations/childViews.js";
 
 // The React keys of each plot's children, by index in its content. Text
 // children get none: their keys come from their neighbours (ChildNodeViews).

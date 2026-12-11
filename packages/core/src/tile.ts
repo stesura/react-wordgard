@@ -28,13 +28,13 @@ import { markOfTile, markTiles } from "./decorations/markType.js";
 import { DecoIterator, getDecoSet } from "./decorations/DecoIterator.js";
 import {
   type ChildView,
-  type Layout,
   type NodeView,
-  VOID,
-  iterDeco,
-  sameNodeView,
-  uneditable,
-} from "./decorations/iterDeco.js";
+  type WidgetChildView,
+  type WrapperChildView,
+} from "./decorations/childViews.js";
+import { type Layout, iterDeco } from "./decorations/iterDeco.js";
+import { sameNodeView } from "./decorations/sameViews.js";
+import { VOID, uneditable } from "./decorations/shapeParts.js";
 import { pointMapper, redrawn } from "./changes.js";
 import { type CompositionView, type Rendered, browserElt, compositionView } from "./composition.js";
 import { type ReactKeys, addFreshKeys, childViewKeys, mapKeys } from "./reactKeys.js";
@@ -466,6 +466,181 @@ const reactWidgetTile = (
   return synced(tile);
 };
 
+// What `sync()` computes for tiles whose length follows their children.
+const childrenLength = (tile: CompositeTile) =>
+  tile.children.reduce((sum, ch) => sum + ch.length, tile.boundary * 2);
+
+// Where addChildTiles is: the plot whose content it builds, from `pos`, and
+// `kept` when React kept the element it's drawn in.
+type ChildPlace = {
+  readonly plot: Plot;
+  readonly cursor: ChildCursor;
+  readonly context: BuildContext;
+  readonly pool: WidgetPool;
+  readonly kept: boolean;
+  pos: number;
+};
+
+// A point widget's tile. TilePointer.matchingWidget: an equal point widget on
+// the same side, unchanged in the DOM, is kept whole. A React widget's old tile
+// is the one over the element React kept, if its old place maps here: not
+// inside a node moved here.
+const pointWidgetTile = (
+  view: WidgetChildView,
+  { cursor, context, pool, pos }: ChildPlace
+): Tile => {
+  const { WidgetTile } = getTileClasses();
+  const { widget } = view;
+  const side = pointSide(view.side);
+  const matching = (tile: WidgetTile) =>
+    !tile.tag &&
+    !tile.isNodeInner &&
+    (tile.flags & (TileFlag.PointBefore | TileFlag.PointAfter)) == side &&
+    !context.dirty.has(tile.dom) &&
+    tile.widget.eq(widget);
+  if (isComponentWidget(widget)) {
+    const keep = (tile: WidgetTile) =>
+      matching(tile) && widgetsAt(pool, context, pos).includes(tile);
+    return reactWidgetTile(
+      cursor.next(),
+      context,
+      keep,
+      (dom) =>
+        new WidgetTile(widget, null, TileFlag.Point | side | uneditableFlag(widget, dom), dom)
+    );
+  }
+  const old = findWidget(widgetsAt(pool, context, pos), context, matching);
+  if (old) {
+    context.reused.set(old, Reused.Full);
+    return placeWidget(old, cursor, context, false);
+  }
+  const dom = widget.render(context.wg);
+  const flags = TileFlag.Point | side | uneditableFlag(widget, dom);
+  return placeWidget(new WidgetTile(widget, null, flags, dom), cursor, context, true);
+};
+
+// A node drawn as a widget (buildNodeShape): kept whole where React would skip
+// it, else drawn with an equal widget's DOM and connected anew.
+const widgetNodeTile = (
+  view: NodeView,
+  shape: Widget,
+  { cursor, context, pool, pos }: ChildPlace
+): Tile => {
+  const { WidgetTile } = getTileClasses();
+  const { node } = view;
+  const tag = node.isPlot ? node.tag : node;
+  if (isComponentWidget(shape)) {
+    const keep = (old: WidgetTile) => {
+      const oldView = tileViews.get(old);
+      return !!oldView && sameNodeView(oldView, view) && !redrawn(context.changes, pos);
+    };
+    const tile = reactWidgetTile(
+      cursor.next(),
+      context,
+      keep,
+      (dom) =>
+        new WidgetTile(shape, tag, TileFlag.Atom | uneditableFlag(shape, dom), dom, node.length)
+    );
+    tileViews.set(tile, view);
+    return tile;
+  }
+  const old = findWidget(
+    widgetsAt(pool, context, pos),
+    context,
+    (tile) => !!tile.tag && tile.widget.eq(shape)
+  );
+  const oldView = old && tileViews.get(old);
+  if (old && oldView && sameNodeView(oldView, view) && !redrawn(context.changes, pos)) {
+    context.reused.set(old, Reused.Full);
+    return placeWidget(old, cursor, context, false);
+  }
+  if (old) context.reused.set(old, Reused.DOM);
+  const dom = old ? old.dom : shape.render(context.wg);
+  const flags = TileFlag.Atom | uneditableFlag(shape, dom);
+  const tile = new WidgetTile(shape, tag, flags, dom, node.length);
+  tileViews.set(tile, view);
+  return placeWidget(tile, cursor, context, true);
+};
+
+// A node drawn as an element, over `dom`. `same`: its tile, when React skipped
+// it (DefaultNodeView's memo).
+const eltNodeTile = (
+  view: NodeView,
+  dom: ChildNode,
+  same: Tile | undefined,
+  { context, pos }: ChildPlace
+): Tile => {
+  const { node, shape, children } = view;
+  // React skipped a node whose layout is the same (DefaultNodeView's memo),
+  // and `restore` already undid any edit the browser made in it, so its DOM,
+  // and the tiles over it, are as they were.
+  const old = same ?? dom.wgTile;
+  const oldView = old && tileViews.get(old);
+  if (old && oldView && sameNodeView(oldView, view) && !holdsChanged(old, context)) {
+    // An atom's tile holds its shape's widgets: reconnected where redrawn.
+    if (context.oldWidgets) {
+      if (!children && redrawn(context.changes, pos)) context.toConnect.push(old);
+      else context.reused.set(old, Reused.Full);
+    }
+    viewTiles.set(view, old);
+    return old;
+  }
+  if (!(shape instanceof Elt)) throw new Error("Expected an element shape");
+  const tag = node.isPlot ? node.tag : node;
+  // Wordgard rebuilds a node's shape only where the node itself is
+  // redrawn, not just its content: the widgets in a kept shape stay whole.
+  const oldTag = oldView && (oldView.node.isPlot ? oldView.node.tag : oldView.node);
+  const keepShape =
+    !!oldTag?.eq(tag) && !!oldView?.shape.eq(shape) && !redrawn(context.changes, pos);
+  const contentStart = pos + 1;
+  const fill = (tile: CompositeTile, content: ChildCursor, pool: WidgetPool) => {
+    // The element at the hole had a tile: React kept it.
+    const kept = !!context.changes && !!pool.old;
+    if (node.isPlot && children)
+      addChildTiles(tile, node, children, content, context, pool, contentStart, kept);
+  };
+  const tile = shapeTile(shape, tag, node.length, elementOf(dom, node.name), {
+    inEditable: true,
+    container: isContainer(node),
+    blocks: holdsBlocks(node),
+    afterContent: 0,
+    keepShape,
+    fill,
+    context,
+  });
+  tileViews.set(tile, view);
+  viewTiles.set(view, tile);
+  return tile;
+};
+
+// A wrapper's tiles: a React mark's, or an element around its content.
+const wrapperTile = (
+  view: WrapperChildView,
+  dom: ChildNode,
+  key: string,
+  { plot, context, pool, pos, kept }: ChildPlace
+): Tile => {
+  const flags = TileFlag.Wrapper | (view.spanning ? TileFlag.Spanning : 0);
+  const element = elementOf(dom, "a wrapper");
+  context.rendered.wrappers.set(element, key);
+  const wrapperKept = kept && !!element.wgTile;
+  const fill = (tile: CompositeTile, content: ChildCursor, contentKept: boolean) => {
+    addChildTiles(tile, plot, view.children, content, context, pool, pos, contentKept);
+    if (holdsBlocks(plot)) addBlockSeparators(tile, content, context);
+  };
+  if (view.mark) {
+    const tile = reactMarkTile(view, view.mark, flags, element, context, fill, wrapperKept);
+    markViews.set(tile, { view, plot });
+    return tile;
+  }
+  const tile = getTileClasses().EltTile.of(view.elt, null, flags, 0, element);
+  const content = childCursor(element, context.words);
+  fill(tile, content, wrapperKept);
+  finish(content, context);
+  tile.length = childrenLength(tile);
+  return synced(tile);
+};
+
 // Mirrors what Wordgard's ContentUpdate builds for the same content, from
 // position `start`, over the DOM React committed for it, and puts widget DOM,
 // which React doesn't draw, in place. `kept` when React kept the element the
@@ -480,11 +655,11 @@ const addChildTiles = (
   start: number,
   kept: boolean
 ) => {
-  const { EltTile, TextTile, WidgetTile } = getTileClasses();
-  let pos = start;
+  const { TextTile, WidgetTile } = getTileClasses();
+  const place: ChildPlace = { plot, cursor, context, pool, kept, pos: start };
   const add = (tile: Tile) => {
     parent.addChild(tile);
-    pos += tile.length;
+    place.pos += tile.length;
   };
   // Only text and wrappers record their keys: a list of blocks needs none.
   let keyed: ReturnType<typeof childViewKeys> | null = null;
@@ -494,81 +669,11 @@ const addChildTiles = (
     if (!view) continue;
     if (view.type == "composition" && !context.composition?.node) continue;
     if (view.type == "widget") {
-      // TilePointer.matchingWidget: an equal point widget on the same side,
-      // unchanged in the DOM, is kept whole. A React widget's old tile is the
-      // one over the element React kept, if its old place maps here: not
-      // inside a node moved here.
-      const { widget } = view;
-      const side = pointSide(view.side);
-      const matching = (tile: WidgetTile) =>
-        !tile.tag &&
-        !tile.isNodeInner &&
-        (tile.flags & (TileFlag.PointBefore | TileFlag.PointAfter)) == side &&
-        !context.dirty.has(tile.dom) &&
-        tile.widget.eq(widget);
-      if (isComponentWidget(widget)) {
-        const keep = (tile: WidgetTile) =>
-          matching(tile) && widgetsAt(pool, context, pos).includes(tile);
-        const tile = reactWidgetTile(
-          cursor.next(),
-          context,
-          keep,
-          (dom) =>
-            new WidgetTile(widget, null, TileFlag.Point | side | uneditableFlag(widget, dom), dom)
-        );
-        add(tile);
-        continue;
-      }
-      const old = findWidget(widgetsAt(pool, context, pos), context, matching);
-      if (old) {
-        context.reused.set(old, Reused.Full);
-        add(placeWidget(old, cursor, context, false));
-        continue;
-      }
-      const dom = widget.render(context.wg);
-      const flags = TileFlag.Point | side | uneditableFlag(widget, dom);
-      const tile = new WidgetTile(widget, null, flags, dom);
-      add(placeWidget(tile, cursor, context, true));
+      add(pointWidgetTile(view, place));
       continue;
     }
     if (view.type == "node" && !(view.shape instanceof Elt)) {
-      // A node drawn as a widget (buildNodeShape): kept whole where React would
-      // skip it, else drawn with an equal widget's DOM and connected anew.
-      const { node, shape } = view;
-      const tag = node.isPlot ? node.tag : node;
-      if (isComponentWidget(shape)) {
-        const keep = (old: WidgetTile) => {
-          const oldView = tileViews.get(old);
-          return !!oldView && sameNodeView(oldView, view) && !redrawn(context.changes, pos);
-        };
-        const tile = reactWidgetTile(
-          cursor.next(),
-          context,
-          keep,
-          (dom) =>
-            new WidgetTile(shape, tag, TileFlag.Atom | uneditableFlag(shape, dom), dom, node.length)
-        );
-        tileViews.set(tile, view);
-        add(tile);
-        continue;
-      }
-      const old = findWidget(
-        widgetsAt(pool, context, pos),
-        context,
-        (tile) => !!tile.tag && tile.widget.eq(shape)
-      );
-      const oldView = old && tileViews.get(old);
-      if (old && oldView && sameNodeView(oldView, view) && !redrawn(context.changes, pos)) {
-        context.reused.set(old, Reused.Full);
-        add(placeWidget(old, cursor, context, false));
-        continue;
-      }
-      if (old) context.reused.set(old, Reused.DOM);
-      const dom = old ? old.dom : shape.render(context.wg);
-      const flags = TileFlag.Atom | uneditableFlag(shape, dom);
-      const tile = new WidgetTile(shape, tag, flags, dom, node.length);
-      tileViews.set(tile, view);
-      add(placeWidget(tile, cursor, context, true));
+      add(widgetNodeTile(view, view.shape, place));
       continue;
     }
     // In a kept element, a view laid out before, the same object, is one React
@@ -579,96 +684,35 @@ const addChildTiles = (
     const same = known?.dom.parentNode == parent.dom ? known : undefined;
     const dom = same ? same.dom : cursor.next();
     if (same) cursor.skip(same.dom);
-    if (view.type == "text") {
-      if (!(dom instanceof Text)) throw new Error("Expected a text node");
-      context.rendered.texts.set(dom, { key: keyAt(i), text: view.text });
-      add(synced(new TextTile(view.text, dom)));
-    } else if (view.type == "composition") {
-      if (!context.composition || dom !== context.composition.node)
-        throw new Error("Expected the composition's node");
-      add(compositionTile(dom, context.composition));
-    } else if (view.type == "node") {
-      const { node, shape, children } = view;
-      // React skipped a node whose layout is the same (DefaultNodeView's memo),
-      // and `restore` already undid any edit the browser made in it, so its DOM,
-      // and the tiles over it, are as they were.
-      const old = same ?? dom.wgTile;
-      const oldView = old && tileViews.get(old);
-      if (old && oldView && sameNodeView(oldView, view) && !holdsChanged(old, context)) {
-        // An atom's tile holds its shape's widgets: reconnected where redrawn.
-        if (context.oldWidgets) {
-          if (!children && redrawn(context.changes, pos)) context.toConnect.push(old);
-          else context.reused.set(old, Reused.Full);
-        }
-        viewTiles.set(view, old);
-        add(old);
-        continue;
+    switch (view.type) {
+      case "text":
+        if (!(dom instanceof Text)) throw new Error("Expected a text node");
+        context.rendered.texts.set(dom, { key: keyAt(i), text: view.text });
+        add(synced(new TextTile(view.text, dom)));
+        break;
+      case "composition":
+        if (!context.composition || dom !== context.composition.node)
+          throw new Error("Expected the composition's node");
+        add(compositionTile(dom, context.composition));
+        break;
+      case "node":
+        add(eltNodeTile(view, dom, same, place));
+        break;
+      case "wrapper":
+        add(wrapperTile(view, dom, keyAt(i), place));
+        break;
+      case "buffer": {
+        const side = view.side < 0 ? TileFlag.PointBefore : TileFlag.PointAfter;
+        const element = elementOf(dom, "a buffer");
+        add(synced(new WidgetTile(Widget.img, null, TileFlag.Point | side, element)));
+        break;
       }
-      if (!(shape instanceof Elt)) throw new Error("Expected an element shape");
-      const tag = node.isPlot ? node.tag : node;
-      // Wordgard rebuilds a node's shape only where the node itself is
-      // redrawn, not just its content: the widgets in a kept shape stay whole.
-      const oldTag = oldView && (oldView.node.isPlot ? oldView.node.tag : oldView.node);
-      const keepShape =
-        !!oldTag?.eq(tag) && !!oldView?.shape.eq(shape) && !redrawn(context.changes, pos);
-      const contentStart = pos + 1;
-      const fill = (tile: CompositeTile, content: ChildCursor, pool: WidgetPool) => {
-        // The element at the hole had a tile: React kept it.
-        const kept = !!context.changes && !!pool.old;
-        if (node.isPlot && children)
-          addChildTiles(tile, node, children, content, context, pool, contentStart, kept);
-      };
-      const tile = shapeTile(shape, tag, node.length, elementOf(dom, node.name), {
-        inEditable: true,
-        container: isContainer(node),
-        blocks: holdsBlocks(node),
-        afterContent: 0,
-        keepShape,
-        fill,
-        context,
-      });
-      tileViews.set(tile, view);
-      viewTiles.set(view, tile);
-      add(tile);
-    } else if (view.type == "wrapper") {
-      const flags = TileFlag.Wrapper | (view.spanning ? TileFlag.Spanning : 0);
-      const element = elementOf(dom, "a wrapper");
-      context.rendered.wrappers.set(element, keyAt(i));
-      const wrapperKept = kept && !!element.wgTile;
-      if (view.mark) {
-        const fill = (tile: CompositeTile, content: ChildCursor, contentKept: boolean) => {
-          addChildTiles(tile, plot, view.children, content, context, pool, pos, contentKept);
-          if (holdsBlocks(plot)) addBlockSeparators(tile, content, context);
-        };
-        const tile = reactMarkTile(view, view.mark, flags, element, context, fill, wrapperKept);
-        markViews.set(tile, { view, plot });
-        add(tile);
-        continue;
+      case "trailingHack": {
+        const element = elementOf(dom, "the trailing <br>");
+        const flags = TileFlag.Point | TileFlag.PointAfter;
+        add(synced(new WidgetTile(Widget.br, null, flags, element)));
+        break;
       }
-      const tile = EltTile.of(view.elt, null, flags, 0, element);
-      const content = childCursor(element, context.words);
-      addChildTiles(tile, plot, view.children, content, context, pool, pos, wrapperKept);
-      if (holdsBlocks(plot)) addBlockSeparators(tile, content, context);
-      finish(content, context);
-      tile.length = tile.children.reduce((length, ch) => length + ch.length, 0);
-      add(synced(tile));
-    } else if (view.type == "buffer") {
-      const side = view.side < 0 ? TileFlag.PointBefore : TileFlag.PointAfter;
-      const tile = new WidgetTile(
-        Widget.img,
-        null,
-        TileFlag.Point | side,
-        elementOf(dom, "a buffer")
-      );
-      add(synced(tile));
-    } else {
-      const tile = new WidgetTile(
-        Widget.br,
-        null,
-        TileFlag.Point | TileFlag.PointAfter,
-        elementOf(dom, "the trailing <br>")
-      );
-      add(synced(tile));
     }
   }
 };
@@ -782,9 +826,7 @@ const shapeTile = (
   if (tile.flags & TileFlag.PlotContent && shapeContext.blocks)
     addBlockSeparators(tile, cursor, context);
   finish(cursor, context);
-  // What `sync()` computes for tiles whose length follows their children.
-  if (!(tile.flags & TileFlag.Atom))
-    tile.length = tile.children.reduce((sum, ch) => sum + ch.length, tile.boundary * 2);
+  if (!(tile.flags & TileFlag.Atom)) tile.length = childrenLength(tile);
   return synced(tile);
 };
 
@@ -878,11 +920,9 @@ const checkAnchors = (nodes: Iterable<ChildNode>, what: string, words: Words) =>
       );
 };
 
-type MarkChildView = Extract<ChildView, { type: "wrapper" }>;
-
 // The view and plot each React mark's tile was built for, and the tile holding
 // its content.
-const markViews = new WeakMap<Tile, { view: MarkChildView; plot: Plot }>();
+const markViews = new WeakMap<Tile, { view: WrapperChildView; plot: Plot }>();
 const markContents = new WeakMap<Tile, Tile>();
 
 // A React mark's tiles, over the DOM its component committed: a wrapper tile
@@ -892,7 +932,7 @@ const markContents = new WeakMap<Tile, Tile>();
 // couldn't be told from chrome's. `fill` adds the content's tiles, `kept` when
 // React kept that element.
 const reactMarkTile = (
-  view: MarkChildView,
+  view: WrapperChildView,
   mark: Mark,
   flags: number,
   dom: Element,
@@ -940,7 +980,7 @@ const reactMarkTile = (
         }
       }
     }
-    tile.length = tile.children.reduce((sum, ch) => sum + ch.length, 0);
+    tile.length = childrenLength(tile);
     return synced(tile);
   };
   const tile = build(dom, view.elt, flags);
@@ -949,20 +989,9 @@ const reactMarkTile = (
   return tile;
 };
 
-// A React shape's or wrapper's tiles, over the DOM its component committed:
-// walked from the DOM, as the component decides its structure. The elements
-// from the root to the content element (a wrapper: to the element it wraps)
-// are its structure, everything else is chrome.
-const reactShapeTile = (
-  elt: DecoElt,
-  tag: DocNode.Tag | null,
-  length: number,
-  dom: Element,
-  shapeContext: ShapeContext
-): Tile => {
-  const { afterContent, container, blocks, fill, context } = shapeContext;
-  const { EltTile, WidgetTile } = getTileClasses();
-  const { words } = context;
+// A React shape's or wrapper's root, checked, and its content element (a
+// wrapper's: the element it wraps), null for an atom.
+const shapeRoot = (elt: DecoElt, dom: Element, words: Words) => {
   const handle = shapeOfRoot(dom);
   const what = isComponentWrapper(elt) ? "wrapper" : "shape";
   if (!handle || handle.wrapper != (what == "wrapper"))
@@ -981,6 +1010,64 @@ const reactShapeTile = (
     throw new Error(
       `A ${words.name} ${what}'s ${handle.wrapper ? "children are" : "content element is"} outside it`
     );
+  return { handle, content };
+};
+
+// The chrome a React shape draws in its content element. In a container, what
+// isn't a node's or a widget's DOM is chrome, before or after the content,
+// which React draws as one run.
+const contentChrome = (element: Element, container: boolean, words: Words) => {
+  const children = [...element.childNodes];
+  checkAnchors(children, "shape's content element", words);
+  const isChrome = (child: ChildNode) => container && !isContentDOM(child);
+  // The content's ends are React's nodes: widget DOM there goes where the
+  // cursor puts it, and React mounts new leading chrome after it.
+  const isReact = (child: ChildNode) => !isChrome(child) && !widgetDOM.has(child);
+  const isContent = children.some(isReact) ? isReact : (child: ChildNode) => !isChrome(child);
+  const first = children.findIndex(isContent);
+  const last = children.findLastIndex(isContent);
+  if (children.slice(first, last + 1).some(isChrome))
+    throw new Error(`A ${words.name} shape's chrome is between its content's nodes`);
+  const before = first < 0 ? children : children.slice(0, first).filter(isChrome);
+  const after = first < 0 ? [] : children.slice(last + 1).filter(isChrome);
+  return { before, after };
+};
+
+// What a wrapper wraps: the node's shape or an element in it, or the widget
+// drawing the node.
+const wrappedTile = (wrapper: DecoElt, element: Element, shapeContext: ShapeContext): Tile => {
+  const { WidgetTile } = getTileClasses();
+  const { inEditable, afterContent, keepShape, context } = shapeContext;
+  const { words } = context;
+  const [child] = wrapper.children;
+  if (child instanceof Elt) return shapeTile(child, null, 0, element, shapeContext);
+  if (child === undefined || child === 0 || typeof child == "string" || !isComponentWidget(child))
+    throw new Error(`A ${words.name} wrapper wraps an element or a ${words.name} widget`);
+  const flags = TileFlag.Point | TileFlag.NodeInner | afterContent;
+  const keep = (old: WidgetTile) => keepShape && old.isNodeInner && old.widget.eq(child);
+  return reactWidgetTile(
+    element,
+    context,
+    keep,
+    (dom) => new WidgetTile(child, null, flags | (inEditable ? uneditableFlag(child, dom) : 0), dom)
+  );
+};
+
+// A React shape's or wrapper's tiles, over the DOM its component committed:
+// walked from the DOM, as the component decides its structure. The elements
+// from the root to the content element (a wrapper: to the element it wraps)
+// are its structure, everything else is chrome.
+const reactShapeTile = (
+  elt: DecoElt,
+  tag: DocNode.Tag | null,
+  length: number,
+  dom: Element,
+  shapeContext: ShapeContext
+): Tile => {
+  const { afterContent, container, blocks, fill, context } = shapeContext;
+  const { EltTile } = getTileClasses();
+  const { words } = context;
+  const { handle, content } = shapeRoot(elt, dom, words);
   // A wrapper around an atom: uneditable, as Wordgard makes a shape without a
   // hole.
   const { inEditable, flag } = uneditable(elt, shapeContext.inEditable);
@@ -996,51 +1083,18 @@ const reactShapeTile = (
   // The same for what a wrapper wrapped: React may have remounted it, or made
   // its element structure (same name, so React kept it, widget DOM included).
   if (handle.wrapper && content && owner) removeWidgetDOM(owner, content);
-  // What a wrapper wraps: the node's shape or an element in it, or the widget
-  // drawing the node.
-  const wrappedTile = (element: Element, after: number): Tile => {
-    const [child] = elt.children;
-    const inside = { ...shapeContext, inEditable, afterContent: after };
-    if (child instanceof Elt) return shapeTile(child, null, 0, element, inside);
-    if (child === undefined || child === 0 || typeof child == "string" || !isComponentWidget(child))
-      throw new Error(`A ${words.name} wrapper wraps an element or a ${words.name} widget`);
-    const flags = TileFlag.Point | TileFlag.NodeInner | after;
-    const keep = (old: WidgetTile) =>
-      shapeContext.keepShape && old.isNodeInner && old.widget.eq(child);
-    return reactWidgetTile(
-      element,
-      context,
-      keep,
-      (dom) =>
-        new WidgetTile(child, null, flags | (inEditable ? uneditableFlag(child, dom) : 0), dom)
-    );
-  };
   const addChrome = (tile: CompositeTile, child: ChildNode, after: number) =>
     addChromeTile(tile, child, TileFlag.Point | TileFlag.NodeInner | after);
-  const build = (element: Element, elt: DecoElt, tag: DocNode.Tag | null, flags: number): Tile => {
+  const build = (element: Element, own: DecoElt, tag: DocNode.Tag | null, flags: number): Tile => {
     const previous = element.wgTile ?? null;
     const tile =
       element == content && !handle.wrapper
-        ? EltTile.of(elt, tag, flags, tag ? length : 0, element)
-        : ownTile(elt, tag, flags, tag ? length : 0, element);
+        ? EltTile.of(own, tag, flags, tag ? length : 0, element)
+        : ownTile(own, tag, flags, tag ? length : 0, element);
     shapeTiles.add(tile);
     if (element == content && !handle.wrapper) {
       tile.flags |= TileFlag.PlotContent;
-      // In a container, what isn't a node's or a widget's DOM is chrome, before
-      // or after the content, which React draws as one run.
-      const children = [...element.childNodes];
-      checkAnchors(children, "shape's content element", words);
-      const isChrome = (child: ChildNode) => container && !isContentDOM(child);
-      // The content's ends are React's nodes: widget DOM there goes where the
-      // cursor puts it, and React mounts new leading chrome after it.
-      const isReact = (child: ChildNode) => !isChrome(child) && !widgetDOM.has(child);
-      const isContent = children.some(isReact) ? isReact : (child: ChildNode) => !isChrome(child);
-      const first = children.findIndex(isContent);
-      const last = children.findLastIndex(isContent);
-      if (children.slice(first, last + 1).some(isChrome))
-        throw new Error(`A ${words.name} shape's chrome is between its content's nodes`);
-      const before = first < 0 ? children : children.slice(0, first).filter(isChrome);
-      const after = first < 0 ? [] : children.slice(last + 1).filter(isChrome);
+      const { before, after } = contentChrome(element, container, words);
       for (const child of before) addChrome(tile, child, 0);
       const cursor = childCursor(element, words, new Set([...before, ...after]));
       cursor.lead(before);
@@ -1052,7 +1106,8 @@ const reactShapeTile = (
       let after = 0;
       for (const child of [...element.childNodes]) {
         if (handle.wrapper && child == content) {
-          tile.addChild(wrappedTile(content, after));
+          const inside = { ...shapeContext, inEditable, afterContent: after };
+          tile.addChild(wrappedTile(elt, content, inside));
           after = TileFlag.AfterContent;
         } else if (child instanceof Element && child.contains(content)) {
           const structure = Elt.mk(child.localName, hole ? [0] : []);
@@ -1064,8 +1119,7 @@ const reactShapeTile = (
         }
       }
     }
-    if (!(tile.flags & TileFlag.Atom))
-      tile.length = tile.children.reduce((sum, ch) => sum + ch.length, tile.boundary * 2);
+    if (!(tile.flags & TileFlag.Atom)) tile.length = childrenLength(tile);
     return synced(tile);
   };
   // Without a hole (a wrapper around an atom), Wordgard's flags for a shape

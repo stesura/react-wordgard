@@ -6,10 +6,10 @@
   },
   "packages/core/src/decorations/iterDeco.ts": {
     "max-params": {
-      "count": 3
+      "count": 2
     },
     "sonarjs/cognitive-complexity": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/core/src/reactKeys.ts": {
@@ -18,24 +18,16 @@
     }
   },
   "packages/core/src/tile.ts": {
-    "max-depth": {
-      "count": 1
-    },
     "max-params": {
       "count": 12
     },
     "sonarjs/cognitive-complexity": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/react/src/components/nodes/DefaultNodeView.tsx": {
     "max-params": {
       "count": 2
-    }
-  },
-  "packages/react/src/helpers/props.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
     }
   },
   "packages/svelte/src/components/marks/SvelteMarkView.ts": {

@@ -8,7 +8,7 @@ import {
   type CompositionLayout,
   type WrapperView,
   cursorWrappers,
-} from "./decorations/iterDeco.js";
+} from "./decorations/childViews.js";
 import { markOfTile, markTiles } from "./decorations/markType.js";
 import { type CompositionInfo, TileFlag, getTileClasses } from "./wordgardInternals.js";
 

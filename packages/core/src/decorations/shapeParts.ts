@@ -4,12 +4,33 @@
 import { Attributes, Elt, type Node } from "wordgard/doc";
 import type { Widget } from "wordgard/editor";
 
-import type { DecoElt } from "../wordgardInternals.js";
+import { type DecoElt, TileFlag } from "../wordgardInternals.js";
 import type { Words } from "../words.js";
-import { uneditable } from "./iterDeco.js";
 import { isComponentShape, shapeAttributes } from "./shapeType.js";
 import { attributedWidget, isComponentWidget } from "./widgetType.js";
 import { isComponentWrapper } from "./wrapperType.js";
+
+// The elements Wordgard doesn't give contenteditable="false" to an uneditable
+// element shape.
+export const VOID = /^(br|hr|img|input|wbr)$/i;
+
+// buildNodeShape's rule: in editable content, the outermost element without a
+// content hole becomes uneditable, unless it's a void element, and so does
+// what it holds. `flag` is the tile's Uneditable flag.
+export const uneditable = (shape: DecoElt, inEditable: boolean) => {
+  if (!inEditable || shape.hasContent) return { shape, inEditable, flag: 0 };
+  const attr = Attributes.get(shape.attrs, "contenteditable");
+  let flag = attr == "false" ? TileFlag.Uneditable : 0;
+  if (attr == null && !VOID.test(shape.tagName)) {
+    shape = Elt.create(
+      shape.tagName,
+      Attributes.merge(shape.attrs, ["contenteditable", "false"]),
+      shape.children
+    );
+    flag = TileFlag.Uneditable;
+  }
+  return { shape, inEditable: false, flag };
+};
 
 export type ShapePart =
   // A component widget drawing the node, the attributes Wordgard added to it for its root.

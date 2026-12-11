@@ -58,10 +58,100 @@ const svgHyphenated = new Set(
 
 const foreignMapped = new Set(["class", "style", "hidden", "disabled", "multiple", "required"]);
 
+// HTML attribute names React spells otherwise, by their lower case.
+const renamed = new Map([
+  ["class", "className"],
+  ["autocapitalize", "autoCapitalize"],
+  ["autocomplete", "autoComplete"],
+  ["enterkeyhint", "enterKeyHint"],
+  ["for", "htmlFor"],
+  ["formaction", "formAction"],
+  ["formenctype", "formEnctype"],
+  ["formmethod", "formMethod"],
+  ["formnovalidate", "formNoValidate"],
+  ["formtarget", "formTarget"],
+  ["inputmode", "inputMode"],
+  ["itemprop", "itemProp"],
+]);
+
+// Boolean attributes: present means on, whatever the value.
+const booleans = new Map([
+  ["autofocus", "autoFocus"],
+  ["disabled", "disabled"],
+  ["hidden", "hidden"],
+  ["multiple", "multiple"],
+  ["readonly", "readOnly"],
+  ["required", "required"],
+]);
+
+// Numbers React takes as numbers, and those it takes as strings: dropped when
+// they aren't numbers.
+const numbers = new Map([
+  ["colspan", "colSpan"],
+  ["rowspan", "rowSpan"],
+  ["tabindex", "tabIndex"],
+]);
+const numericStrings = new Map([
+  ["max", "max"],
+  ["maxlength", "maxLength"],
+  ["min", "min"],
+  ["minlength", "minLength"],
+  ["rows", "rows"],
+  ["size", "size"],
+]);
+
+// `""` and `"true"` are on, `"false"` off, anything else unset.
+const enumerated = (value: string) =>
+  value === "" || value === "true" ? true : value === "false" ? false : null;
+
+type Prop = readonly [name: string, value: unknown];
+
+// An SVG or MathML attribute: as it is, unless React expects it camelCased.
+const foreignProp = (name: string, value: string): Prop => {
+  if (svgHyphenated.has(name) || /^(xlink|xml|xmlns):/.test(name))
+    return [name.replaceAll(/[-:]([a-z])/g, (_, char: string) => char.toUpperCase()), value];
+  foreignNames.add(name);
+  return [name, value];
+};
+
+// An HTML attribute as a React prop, or null to drop it.
+const htmlProp = (name: string, value: string, foreign: boolean): Prop | null => {
+  const lower = name.toLowerCase();
+  const prop = renamed.get(lower);
+  if (prop) return [prop, value];
+  const flag = booleans.get(lower);
+  if (flag) return [flag, true];
+  const number = numbers.get(lower);
+  const parsed = parseInt(value, 10);
+  if (number) return Number.isNaN(parsed) ? null : [number, parsed];
+  const numeric = numericStrings.get(lower);
+  if (numeric) return Number.isNaN(parsed) ? null : [numeric, value];
+  switch (lower) {
+    // HACK: React expects the `style` prop to be an object mapping from CSS
+    // property name to value. However, it will pass un-recognized props through
+    // to the underlying DOM element, and HTML attributes are case insensitive.
+    // So we use `STYLE` instead, which React doesn't intercept, but the DOM
+    // treats as `style`. Not on SVG or MathML, whose attribute names keep their
+    // case: those get the object.
+    case "style":
+      return foreign ? ["style", cssToStyle(value)] : ["STYLE", value];
+    case "contenteditable":
+      return ["contentEditable", value === "plaintext-only" ? value : enumerated(value)];
+    case "spellcheck":
+      return ["spellCheck", enumerated(value)];
+    case "draggable":
+      return ["draggable", value !== "false"];
+    case "step":
+      return value === "any" || parsed > 0 ? ["step", value] : null;
+    default:
+      return [name, value];
+  }
+};
+
 /**
- * Given a record of HTML attributes, returns tho
- * equivalent React props. `foreign`: an SVG or MathML element's, whose
- * `stroke-width` and `xlink:href` React takes as `strokeWidth` and `xlinkHref`.
+ * Given a record of HTML attributes, returns the equivalent React props.
+ * `foreign`: an SVG or MathML element's, whose `stroke-width` and
+ * `xlink:href` React takes as `strokeWidth` and `xlinkHref`.
  */
 const htmlAttrsToReactProps = (
   attrs: Record<string, string>,
@@ -69,212 +159,16 @@ const htmlAttrsToReactProps = (
 ): HTMLProps<HTMLElement> => {
   patchConsoleError();
   const props: Record<string, unknown> = {};
-  for (const [attrName, attrValue] of Object.entries(attrs)) {
+  for (const [name, value] of Object.entries(attrs)) {
     // React 19 sets a camelCased prop, `contentEditable` or `tabIndex`, under
     // that name, whose case SVG and MathML keep: there, attributes go as they
     // are. React maps `class` and `style` itself, and would drop the booleans
     // given "".
-    if (foreign && !foreignMapped.has(attrName.toLowerCase())) {
-      if (svgHyphenated.has(attrName) || /^(xlink|xml|xmlns):/.test(attrName)) {
-        props[attrName.replaceAll(/[-:]([a-z])/g, (_, char: string) => char.toUpperCase())] =
-          attrValue;
-      } else {
-        foreignNames.add(attrName);
-        props[attrName] = attrValue;
-      }
-      continue;
-    }
-    switch (attrName.toLowerCase()) {
-      case "class": {
-        props.className = attrValue;
-        break;
-      }
-      case "style": {
-        // HACK: React expects the `style` prop to be an
-        // object mapping from CSS property name to value.
-        // However, it will pass un-recognized props through
-        // to the underlying DOM element, and HTML attributes
-        // are case insensitive. So we use `STYLE` instead,
-        // which React doesn't intercept, but the DOM treats
-        // as `style`. Not on SVG or MathML, whose attribute
-        // names keep their case: those get the object.
-        if (foreign) props.style = cssToStyle(attrValue);
-        else props.STYLE = attrValue;
-        break;
-      }
-      case "autocapitalize": {
-        props.autoCapitalize = attrValue;
-        break;
-      }
-      case "contenteditable": {
-        if (attrValue === "" || attrValue === "true") {
-          props.contentEditable = true;
-          break;
-        }
-        if (attrValue === "false") {
-          props.contentEditable = false;
-          break;
-        }
-        if (attrValue === "plaintext-only") {
-          props.contentEditable = "plaintext-only";
-          break;
-        }
-        props.contentEditable = null;
-        break;
-      }
-      case "draggable": {
-        props.draggable = attrValue !== "false";
-        break;
-      }
-      case "enterkeyhint": {
-        props.enterKeyHint = attrValue;
-        break;
-      }
-      case "for": {
-        props.htmlFor = attrValue;
-        break;
-      }
-      case "hidden": {
-        props.hidden = true;
-        break;
-      }
-      case "inputmode": {
-        props.inputMode = attrValue;
-        break;
-      }
-      case "itemprop": {
-        props.itemProp = attrValue;
-        break;
-      }
-      case "spellcheck": {
-        if (attrValue === "" || attrValue === "true") {
-          props.spellCheck = true;
-          break;
-        }
-        if (attrValue === "false") {
-          props.spellCheck = false;
-          break;
-        }
-        props.spellCheck = null;
-        break;
-      }
-      case "colspan":
-      case "rowspan": {
-        const numValue = parseInt(attrValue, 10);
-        if (!Number.isNaN(numValue)) {
-          props[attrName.toLowerCase() == "colspan" ? "colSpan" : "rowSpan"] = numValue;
-        }
-        break;
-      }
-      case "tabindex": {
-        const numValue = parseInt(attrValue, 10);
-        if (!Number.isNaN(numValue)) {
-          props.tabIndex = numValue;
-        }
-        break;
-      }
-      case "autocomplete": {
-        props.autoComplete = attrValue;
-        break;
-      }
-      case "autofocus": {
-        props.autoFocus = true;
-        break;
-      }
-      case "formaction": {
-        props.formAction = attrValue;
-        break;
-      }
-      case "formenctype": {
-        props.formEnctype = attrValue;
-        break;
-      }
-      case "formmethod": {
-        props.formMethod = attrValue;
-        break;
-      }
-      case "formnovalidate": {
-        props.formNoValidate = attrValue;
-        break;
-      }
-      case "formtarget": {
-        props.formTarget = attrValue;
-        break;
-      }
-      case "maxlength": {
-        const numValue = parseInt(attrValue, 10);
-        if (!Number.isNaN(numValue)) {
-          props.maxLength = attrValue;
-        }
-        break;
-      }
-      case "minlength": {
-        const numValue = parseInt(attrValue, 10);
-        if (!Number.isNaN(numValue)) {
-          props.minLength = attrValue;
-        }
-        break;
-      }
-      case "max": {
-        const numValue = parseInt(attrValue, 10);
-        if (!Number.isNaN(numValue)) {
-          props.max = attrValue;
-        }
-        break;
-      }
-      case "min": {
-        const numValue = parseInt(attrValue, 10);
-        if (!Number.isNaN(numValue)) {
-          props.min = attrValue;
-        }
-        break;
-      }
-      case "multiple": {
-        props.multiple = true;
-        break;
-      }
-      case "readonly": {
-        props.readOnly = true;
-        break;
-      }
-      case "required": {
-        props.required = true;
-        break;
-      }
-      case "size": {
-        const numValue = parseInt(attrValue, 10);
-        if (!Number.isNaN(numValue)) {
-          props.size = attrValue;
-        }
-        break;
-      }
-      case "step": {
-        if (attrValue === "any") {
-          props.step = attrValue;
-          break;
-        }
-        const numValue = parseInt(attrValue, 10);
-        if (!Number.isNaN(numValue) && numValue > 0) {
-          props.step = attrValue;
-        }
-        break;
-      }
-      case "disabled": {
-        props.disabled = true;
-        break;
-      }
-      case "rows": {
-        const numValue = parseInt(attrValue, 10);
-        if (!Number.isNaN(numValue)) {
-          props.rows = attrValue;
-        }
-        break;
-      }
-      default: {
-        props[attrName] = attrValue;
-        break;
-      }
-    }
+    const prop =
+      foreign && !foreignMapped.has(name.toLowerCase())
+        ? foreignProp(name, value)
+        : htmlProp(name, value, foreign);
+    if (prop) props[prop[0]] = prop[1];
   }
   return props;
 };

@@ -1,238 +1,33 @@
 // Named after react-prosemirror's iterDeco, rewritten for Wordgard: lays out a plot's content from
 // DecoIterator, as Wordgard's ContentUpdate.build does. A plot that kept its identity outside the
 // redrawn ranges keeps its previous layout.
-import { Attributes, Elt, Leaf, Mark, type Node, type Plot } from "wordgard/doc";
+import { Elt, Leaf, Mark, type Node, type Plot } from "wordgard/doc";
 import { type Decoration, Widget } from "wordgard/editor";
 
 import { isKept, pointMapper, samePlace, unchangedEnds } from "../changes.js";
 import type { CompositionView } from "../composition.js";
-import { type RenderStore, moveCell } from "../renderStore.js";
-import { childViewKeys, createNodeKey } from "../reactKeys.js";
-import { type DecoElt, TileFlag } from "../wordgardInternals.js";
+import type { RenderStore } from "../renderStore.js";
+import { createNodeKey } from "../reactKeys.js";
 import type { Words } from "../words.js";
+import {
+  type ChildView,
+  type NodeView,
+  type WidgetChildView,
+  type WrapperChildView,
+  type WrapperView,
+  sameMark,
+  wrapperView,
+} from "./childViews.js";
 import {
   type DecoIterator,
   type DecoWalker,
   type WrapperSource,
-  documentMark,
-  renderMarkWrapper,
   renderWrapper,
   spanningOf,
 } from "./DecoIterator.js";
-import { isComponentMark } from "./markType.js";
+import { keepSame } from "./sameViews.js";
 import { isComponentWidget } from "./widgetType.js";
 import { isComponentWrapper } from "./wrapperType.js";
-
-export type NodeView = {
-  type: "node";
-  node: Node;
-  // Its React key, from ReactKeys.
-  key: string;
-  shape: Decoration.Shape;
-  // The plot's content, laid out on its own, or null when its shape has no hole.
-  children: readonly ChildView[] | null;
-};
-
-// `key` is set on wrappers that must keep the element React committed: those
-// around a composition. `mark` is a React mark's, from the document.
-type WrapperChildView = {
-  type: "wrapper";
-  elt: DecoElt;
-  spanning: boolean;
-  children: ChildView[];
-  key?: string;
-  mark?: Mark;
-};
-
-// A point widget. React draws a React widget, and nothing for the others:
-// ReactDocTile renders or reuses their DOM. A React point widget has a key that
-// follows its position, `offset` in the plot's content.
-type WidgetChildView = {
-  type: "widget";
-  widget: Widget;
-  side: number;
-  key?: string;
-  offset?: number;
-};
-
-export type ChildView =
-  | NodeView
-  | { type: "text"; text: string }
-  | WrapperChildView
-  // The `<img class="wg-buffer">` at the start (-1) or end (1) of an inline plot.
-  | { type: "buffer"; side: -1 | 1 }
-  | WidgetChildView
-  // The browser's text node during a composition (ContentUpdate.composition):
-  // React keeps `rendered` there, what it last committed, or draws nothing.
-  | { type: "composition"; key: string; rendered: string | null }
-  | { type: "trailingHack" };
-
-// A wrapper to open: a mark's, or one the DOM already has (with the key React
-// gave it).
-export type WrapperView = {
-  readonly elt: DecoElt;
-  readonly spanning: boolean;
-  readonly key?: string;
-  readonly mark?: Mark;
-};
-
-// Where a composition sits in a plot's content, as offsets in it, and the
-// wrappers around it. Like Wordgard, those are the ones the browser's node sits
-// in, not its marks', or, for `cursor` (typing with marks and no text yet), the
-// marks' around a buffer.
-export type CompositionLayout = {
-  readonly from: number;
-  readonly to: number;
-  readonly wrappers: readonly WrapperView[];
-  readonly cursor: boolean;
-};
-
-// The wrappers of the marks the cursor types with (ContentUpdate.composition
-// opens only those with an element).
-export const cursorWrappers = (marks: Mark.Set): WrapperView[] =>
-  marks
-    .filter((mark) => mark.type.element)
-    .map((mark) => wrapperView(renderMarkWrapper(mark), mark.type.spanning, mark));
-
-// A React mark's component gets its mark, and draws only runs of it.
-const wrapperView = (elt: DecoElt, spanning: boolean, mark: Mark | undefined): WrapperView =>
-  mark && isComponentMark(elt) ? { elt, spanning, mark: documentMark(mark) } : { elt, spanning };
-
-const sameMark = (a: Mark | undefined, b: Mark | undefined) => a == b || (!!a && !!b && a.eq(b));
-
-// The elements Wordgard doesn't give contenteditable="false" to an uneditable
-// element shape.
-export const VOID = /^(br|hr|img|input|wbr)$/i;
-
-// buildNodeShape's rule: in editable content, the outermost element without a
-// content hole becomes uneditable, unless it's a void element, and so does
-// what it holds. `flag` is the tile's Uneditable flag.
-export const uneditable = (shape: DecoElt, inEditable: boolean) => {
-  if (!inEditable || shape.hasContent) return { shape, inEditable, flag: 0 };
-  const attr = Attributes.get(shape.attrs, "contenteditable");
-  let flag = attr == "false" ? TileFlag.Uneditable : 0;
-  if (attr == null && !VOID.test(shape.tagName)) {
-    shape = Elt.create(
-      shape.tagName,
-      Attributes.merge(shape.attrs, ["contenteditable", "false"]),
-      shape.children
-    );
-    flag = TileFlag.Uneditable;
-  }
-  return { shape, inEditable: false, flag };
-};
-
-// Whether React can skip a node view: it would draw the same thing.
-export const sameNodeView = (a: NodeView, b: NodeView) =>
-  a == b || (a.node == b.node && a.children == b.children && a.shape.eq(b.shape));
-
-// Whether two views draw the same thing.
-const sameView = (view: ChildView, other: ChildView): boolean => {
-  if (view == other) return true;
-  switch (view.type) {
-    case "node":
-      return other.type == "node" && view.key == other.key && sameNodeView(view, other);
-    case "text":
-      return other.type == "text" && view.text == other.text;
-    case "wrapper":
-      return (
-        other.type == "wrapper" &&
-        view.key == other.key &&
-        view.spanning == other.spanning &&
-        view.elt.eq(other.elt) &&
-        sameMark(view.mark, other.mark) &&
-        view.children.length == other.children.length &&
-        view.children.every((child, i) => {
-          const match = other.children[i];
-          return !!match && sameView(child, match);
-        })
-      );
-    case "buffer":
-      return other.type == "buffer" && view.side == other.side;
-    case "widget":
-      return (
-        other.type == "widget" &&
-        view.side == other.side &&
-        view.key == other.key &&
-        view.offset == other.offset &&
-        view.widget.eq(other.widget)
-      );
-    case "composition":
-      return (
-        other.type == "composition" && view.key == other.key && view.rendered == other.rendered
-      );
-    case "trailingHack":
-      return other.type == "trailingHack";
-  }
-};
-
-// What makes a list draw as before: the same keys, each for the same view or
-// for a node that kept its cell (moveCell). A list whose shape is another's
-// last one's shares it.
-const shapes = new WeakMap<readonly ChildView[], object>();
-
-export const shapeOf = (views: readonly ChildView[]) => shapes.get(views) ?? views;
-
-// A plot's content laid out again, keeping the old view of each child that
-// draws the same, matched by its React key (which React keeps the component
-// for), and the old list when they all do. A wrapper that changed keeps the
-// children that didn't. React then skips what's kept (the views' memos): a
-// plot can change while its content doesn't (a paragraph's alignment, a mark
-// on its tag), and typing changes one text run of a paragraph. A node that
-// keeps its key keeps its cell, so a list whose shape is the same isn't drawn
-// again for it. `after` holds `before`'s first `head` and last `tail` views
-// (iterDeco's unchanged ends, all nodes): only the middle is matched. Writes
-// what it keeps into `after`.
-const keepSame = (
-  store: RenderStore,
-  before: readonly ChildView[],
-  after: ChildView[],
-  head = 0,
-  tail = 0
-): readonly ChildView[] => {
-  const whole = !head && !tail;
-  const old = new Map(
-    childViewKeys(whole ? before : before.slice(head, before.length - tail)).map(
-      ({ view, key }) => [key, view]
-    )
-  );
-  let changed = before.length != after.length;
-  let sameShape = !changed;
-  childViewKeys(whole ? after : after.slice(head, after.length - tail)).forEach(
-    ({ view, key }, at) => {
-      const i = head + at;
-      const match = old.get(key);
-      let found = view;
-      if (match && sameView(match, view)) found = match;
-      else if (
-        match?.type == "wrapper" &&
-        view.type == "wrapper" &&
-        match.elt.eq(view.elt) &&
-        sameMark(match.mark, view.mark)
-      )
-        keepSame(store, match.children, view.children);
-      if (match?.type == "node" && found.type == "node") {
-        moveCell(store, match, found);
-        // Vue's list draws nothing for a native widget's node.
-        if (isNative(match) != isNative(found)) sameShape = false;
-      }
-      if (found != before[i]) {
-        changed = true;
-        if (found.type != "node" || match != before[i]) sameShape = false;
-      }
-      after[i] = found;
-    }
-  );
-  if (!changed) {
-    shapes.set(after, shapeOf(before));
-    return before;
-  }
-  if (sameShape) shapes.set(after, shapeOf(before));
-  return after;
-};
-
-// A node a native widget draws, which no component draws.
-const isNative = ({ shape }: NodeView) => !(shape instanceof Elt) && !isComponentWidget(shape);
 
 const isPoint = (view: ChildView | undefined) => view?.type == "buffer" || view?.type == "widget";
 
@@ -385,6 +180,144 @@ const sources = (wrappers: readonly WrapperSource[]): WrapperView[] =>
     wrapperView(renderWrapper(src), spanningOf(src), src instanceof Mark ? src : undefined)
   );
 
+// Whether a layout that started at `oldStart` is this place's, at `start`: a
+// plot object can appear more than once.
+const fromHere = (changes: readonly number[], oldStart: number | null, start: number) =>
+  oldStart !== null && samePlace(changes, oldStart, start);
+
+const sizeOf = (nodes: readonly Node[], from: number, to: number) => {
+  let size = 0;
+  for (let i = from; i < to; i++) size += nodes[i]?.length ?? 0;
+  return size;
+};
+
+// The index of each of `content`'s children from `head` to `middle`, by
+// where it starts.
+const indexByPos = (content: readonly Node[], head: number, middle: number, from: number) => {
+  const indexAt = new Map<number, number>();
+  for (let index = head, pos = from; index < middle; index++) {
+    indexAt.set(pos, index);
+    pos += content[index]?.length ?? 0;
+  }
+  return indexAt;
+};
+
+// The innermost wrapper's children, opening `wrappers` at the end of `views`.
+const wrapped = (views: ChildView[], wrappers: readonly WrapperView[]) => {
+  let target = views;
+  for (const view of wrappers) {
+    const wrapper = openWrapper(target, view);
+    if (view.key) wrapper.key = view.key;
+    target = wrapper.children;
+  }
+  return target;
+};
+
+// A text node's attributes and wrappers become spanning wrappers.
+const addTextNode = (target: ChildView[], text: string, shape: Decoration.Shape, words: Words) => {
+  while (shape instanceof Elt) {
+    if (isComponentWrapper(shape)) throw new Error(`A ${words.name} wrapper can't wrap text`);
+    const elt = Elt.create(shape.tagName, shape.attrs, [0]);
+    target = openWrapper(target, { elt, spanning: true }).children;
+    const [inner] = shape.children;
+    if (inner === undefined || inner === 0 || typeof inner == "string")
+      throw new Error("Unexpected text shape");
+    shape = inner;
+  }
+  addText(target, text);
+};
+
+// A walk over a plot's content: what it laid out, and where it is.
+type Walk = {
+  readonly context: LayoutContext;
+  readonly start: number;
+  readonly fresh: boolean;
+  readonly views: ChildView[];
+  // The plots met, laid out once the walk is done.
+  readonly plots: { view: NodeView; plot: Plot; pos: number; fresh: boolean }[];
+  readonly nodeView: (node: Node, shape: Decoration.Shape, pos: number) => NodeView;
+  readonly pointKey: (pos: number, widget: Widget, side: number) => string;
+  // Where the walk is, for point widgets.
+  at: number;
+};
+
+const layoutWalker = (walk: Walk): DecoWalker => {
+  const { context, start, views } = walk;
+  return {
+    enter: (node, shape, wrappers, pos) => {
+      const view = walk.nodeView(node, shape, pos);
+      wrapped(views, sources(wrappers)).push(view);
+      walk.plots.push({ view, plot: node, pos, fresh: walk.fresh || context.atoms.delete(node) });
+      walk.at = pos + node.length;
+      return false;
+    },
+    leave: () => {},
+    node: (node, shape, wrappers, partial, pos) => {
+      if (partial !== undefined)
+        throw new Error(`${context.words.library} can't render part of ${node.name}`);
+      walk.at = pos + node.length;
+      if (node.isPlot) context.atoms.add(node);
+      // `Leaf.Text.of("")` still makes empty text leaves; React draws nothing for
+      // them.
+      if (node.is(Leaf.Text) && !node.param) return;
+      const target = wrapped(views, sources(wrappers));
+      if (node.is(Leaf.Text)) addTextNode(target, node.param, shape, context.words);
+      else target.push(walk.nodeView(node, shape, pos));
+    },
+    nodePart: (node) => {
+      throw new Error(`${context.words.library} can't render part of ${node.name}`);
+    },
+    widget: (widget, side, point) => {
+      if (widget == Widget.img) views.push({ type: "buffer", side: side < 0 ? -1 : 1 });
+      else if (point && isComponentWidget(widget)) {
+        const key = walk.pointKey(walk.at, widget, side);
+        views.push({ type: "widget", widget, side, key, offset: walk.at - start });
+      } else views.push({ type: "widget", widget, side });
+    },
+  };
+};
+
+// Walks a plot's content around the composition, laid out as the browser's
+// node, or as a buffer for marks the cursor types with.
+const walkComposition = (
+  walk: Walk,
+  walker: DecoWalker,
+  composition: CompositionView,
+  end: number
+) => {
+  const { context, start, views } = walk;
+  const { layout, rendered } = composition;
+  context.deco.walk(start, true, start + layout.from, walker);
+  const target = wrapped(views, layout.wrappers);
+  if (layout.cursor) target.push({ type: "buffer", side: -1 });
+  else
+    target.push({
+      type: "composition",
+      key: rendered?.key ?? "composition",
+      rendered: rendered?.text ?? null,
+    });
+  walk.at = start + layout.to;
+  context.deco.walk(start + layout.to, false, end, walker);
+};
+
+// The layouts inside a flat plot's kept last children, from `pos`, moved with
+// their plots: their offsets are from `start`.
+const moveLayouts = (
+  context: LayoutContext,
+  children: readonly Node[],
+  pos: number,
+  start: number
+) => {
+  for (const child of children) {
+    const layout = child.isPlot ? context.layouts.get(child) : undefined;
+    if (layout) {
+      layout.offset = pos + 1 - start;
+      layout.pass = context.pass;
+    }
+    pos += child.length;
+  }
+};
+
 // A plot's content, from position `start`, for plots whose shape has a hole.
 // `fresh` lays it out without its old layouts, and what it holds.
 export const iterDeco = (
@@ -394,6 +327,7 @@ export const iterDeco = (
   parent: ParentStart = { start: 0, oldStart: 0 },
   fresh = false
 ): readonly ChildView[] => {
+  const { changes } = context;
   const end = start + plot.contentLength;
   const oldStartOf = (layout: Layout | undefined) =>
     layout && parent.oldStart !== null ? parent.oldStart + layout.offset : null;
@@ -401,14 +335,12 @@ export const iterDeco = (
   const fromLast = (layout: Layout | undefined) =>
     fresh || layout?.pass == context.pass ? undefined : layout;
   const previous = fromLast(context.layouts.get(plot));
-  const previousStart = oldStartOf(previous);
   if (
     previous &&
-    context.changes &&
-    previousStart !== null &&
-    samePlace(context.changes, previousStart, start) &&
+    changes &&
+    fromHere(changes, oldStartOf(previous), start) &&
     !context.composing.has(plot) &&
-    isKept(context.changes, start, end)
+    isKept(changes, start, end)
   ) {
     previous.offset = start - parent.start;
     previous.pass = context.pass;
@@ -420,139 +352,48 @@ export const iterDeco = (
   const oldStart = oldStartOf(old);
   const nodeKeys = context.store.keys.get(plot);
   if (!nodeKeys) throw new Error(`No keys for ${plot.name}`);
+  const here = !!old && !!changes && fromHere(changes, oldStart, start);
   // A flat plot's unchanged ends keep their views; the walk covers the rest.
-  let head = 0;
-  let tail = 0;
-  // A plot object can appear more than once: only its layout from this place.
-  if (
-    old?.flat &&
-    oldStart !== null &&
-    context.changes &&
-    samePlace(context.changes, oldStart, start) &&
-    !context.composing.has(plot)
-  )
-    ({ head, tail } = unchangedEnds(context.changes, oldPlot, oldStart, plot));
-  const content = plot.content;
+  const { head, tail } =
+    here && old.flat && oldStart !== null && !context.composing.has(plot)
+      ? unchangedEnds(changes, oldPlot, oldStart, plot)
+      : { head: 0, tail: 0 };
+  const { content } = plot;
   const middle = content.length - tail;
-  let from = start;
-  for (let i = 0; i < head; i++) from += content[i]?.length ?? 0;
-  let to = end;
-  for (let i = middle; i < content.length; i++) to -= content[i]?.length ?? 0;
-  const views: ChildView[] = old && head ? old.views.slice(0, head) : [];
-  const plots: { view: NodeView; plot: Plot; pos: number; fresh: boolean }[] = [];
-  // Where the walk is, for point widgets.
-  let at = start;
-  let keyAt: ReturnType<typeof pointKeys> | null = null;
-  const indexAt = new Map<number, number>();
-  for (let index = head, offset = from; index < middle; index++) {
-    indexAt.set(offset, index);
-    offset += content[index]?.length ?? 0;
-  }
-  const wrapped = (wrappers: readonly WrapperView[]) => {
-    let target = views;
-    for (const view of wrappers) {
-      const wrapper = openWrapper(target, view);
-      if (view.key) wrapper.key = view.key;
-      target = wrapper.children;
-    }
-    return target;
+  const from = start + sizeOf(content, 0, head);
+  const to = end - sizeOf(content, middle, content.length);
+  const indexAt = indexByPos(content, head, middle, from);
+  let pointKeysAt: ReturnType<typeof pointKeys> | null = null;
+  const walk: Walk = {
+    context,
+    start,
+    fresh,
+    views: old && head ? old.views.slice(0, head) : [],
+    plots: [],
+    nodeView: (node, shape, pos) => {
+      const key = nodeKeys[indexAt.get(pos) ?? -1];
+      if (key === undefined) throw new Error(`No key for ${node.name}`);
+      return { type: "node", node, key, shape, children: null };
+    },
+    pointKey: (pos, widget, side) =>
+      (pointKeysAt ??= pointKeys(context, old, oldStart))(pos, widget, side),
+    at: start,
   };
-  const nodeView = (node: Node, shape: Decoration.Shape, pos: number): NodeView => {
-    const key = nodeKeys[indexAt.get(pos) ?? -1];
-    if (key === undefined) throw new Error(`No key for ${node.name}`);
-    return { type: "node", node, key, shape, children: null };
-  };
-  const walker: DecoWalker = {
-    enter: (node, shape, wrappers, pos) => {
-      const view = nodeView(node, shape, pos);
-      wrapped(sources(wrappers)).push(view);
-      plots.push({ view, plot: node, pos, fresh: fresh || context.atoms.delete(node) });
-      at = pos + node.length;
-      return false;
-    },
-    leave: () => {},
-    node: (node, shape, wrappers, partial, pos) => {
-      if (partial !== undefined)
-        throw new Error(`${context.words.library} can't render part of ${node.name}`);
-      at = pos + node.length;
-      if (node.isPlot) context.atoms.add(node);
-      // `Leaf.Text.of("")` still makes empty text leaves; React draws nothing for
-      // them.
-      if (node.is(Leaf.Text) && !node.param) return;
-      let target = wrapped(sources(wrappers));
-      if (!node.is(Leaf.Text)) {
-        target.push(nodeView(node, shape, pos));
-        return;
-      }
-      // A text node's attributes and wrappers become spanning wrappers.
-      while (shape instanceof Elt) {
-        if (isComponentWrapper(shape))
-          throw new Error(`A ${context.words.name} wrapper can't wrap text`);
-        const elt = Elt.create(shape.tagName, shape.attrs, [0]);
-        target = openWrapper(target, { elt, spanning: true }).children;
-        const [inner] = shape.children;
-        if (inner === undefined || inner === 0 || typeof inner == "string")
-          throw new Error("Unexpected text shape");
-        shape = inner;
-      }
-      addText(target, node.param);
-    },
-    nodePart: (node) => {
-      throw new Error(`${context.words.library} can't render part of ${node.name}`);
-    },
-    widget: (widget, side, point) => {
-      if (widget == Widget.img) views.push({ type: "buffer", side: side < 0 ? -1 : 1 });
-      else if (point && isComponentWidget(widget)) {
-        keyAt ??= pointKeys(context, old, oldStart);
-        views.push({
-          type: "widget",
-          widget,
-          side,
-          key: keyAt(at, widget, side),
-          offset: at - start,
-        });
-      } else views.push({ type: "widget", widget, side });
-    },
-  };
+  const walker = layoutWalker(walk);
   const { composition } = context;
-  if (composition?.plot == plot) {
-    const from = start + composition.layout.from;
-    context.deco.walk(start, true, from, walker);
-    const target = wrapped(composition.layout.wrappers);
-    if (composition.layout.cursor) target.push({ type: "buffer", side: -1 });
-    else
-      target.push({
-        type: "composition",
-        key: composition.rendered?.key ?? "composition",
-        rendered: composition.rendered?.text ?? null,
-      });
-    at = start + composition.layout.to;
-    context.deco.walk(start + composition.layout.to, false, end, walker);
-  } else {
-    context.deco.walk(from, true, to, walker);
-  }
-  for (const { view, plot, pos, fresh } of plots)
+  if (composition?.plot == plot) walkComposition(walk, walker, composition, end);
+  else context.deco.walk(from, true, to, walker);
+  const { views } = walk;
+  for (const { view, plot, pos, fresh } of walk.plots)
     view.children = iterDeco(context, plot, pos + 1, { start, oldStart }, fresh);
   if (old && tail) {
     views.push(...old.views.slice(old.views.length - tail));
-    // The layouts inside moved with their plots.
-    for (let i = middle, pos = to; i < content.length; i++) {
-      const child = content[i];
-      if (!child) continue;
-      const layout = child.isPlot ? context.layouts.get(child) : undefined;
-      if (layout) {
-        layout.offset = pos + 1 - start;
-        layout.pass = context.pass;
-      }
-      pos += child.length;
-    }
+    moveLayouts(context, content.slice(middle), to, start);
   }
   if ((plot.isTextblock || plot.isInline) && needsTrailingHack(views) !== false)
     views.push({ type: "trailingHack" });
   // From this place only: two copies of a plot mustn't share view objects.
-  const fromHere =
-    old && oldStart !== null && context.changes && samePlace(context.changes, oldStart, start);
-  const laid = old && fromHere ? keepSame(context.store, old.views, views, head, tail) : views;
+  const laid = old && here ? keepSame(context.store, old.views, views, { head, tail }) : views;
   context.layouts.set(plot, {
     offset: start - parent.start,
     pass: context.pass,
