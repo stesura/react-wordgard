@@ -408,7 +408,7 @@ sit among a content tile's children.
 - **A DOM renderer of our own.** Nothing Wordgard draws is a Svelte template.
   `components/ChildNodeViews.ts` draws a plot's children as keyed parts (text, mark elements, hack
   nodes, nodes) over the core's keys, `DefaultNodeView.ts` a node's shape `Elt`, `MarkView.ts` a
-  mark's element; `helpers/dom.ts` sets attributes only when they change, with Wordgard's
+  mark's element; `components/parts.ts` holds the parts and places them; `helpers/dom.ts` sets attributes only when they change, with Wordgard's
   namespaces, and `placeNodes` orders our nodes with as few moves as it can, leaving the others
   (widget DOM, a composition's text node) where they are. A text node is written only when its
   text differs from what we last wrote. Per-node updates come from the cells: a list keeping its

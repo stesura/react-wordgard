@@ -18,7 +18,8 @@ import {
   editorOf,
   hostDocTile,
 } from "@stesura/wordgard-view";
-import { type DrawContext, type DrawnList, destroyPart } from "./components/ChildNodeViews.js";
+import { drawChildViews } from "./components/ChildNodeViews.js";
+import { type DrawContext, type DrawnList, destroyPart } from "./components/parts.js";
 import { DocNodeView } from "./components/nodes/DocNodeView.js";
 import { drawDirty } from "./components/nodes/DefaultNodeView.js";
 import { DecorationKey } from "./contexts/DecorationContext.js";
@@ -94,6 +95,7 @@ const svelteRenderer = (
       failures++;
       failed(error);
     },
+    draw: drawChildViews,
     settle: [],
     defer: (run) => {
       context.settle.push(run);

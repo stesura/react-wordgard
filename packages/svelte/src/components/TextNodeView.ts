@@ -1,7 +1,7 @@
 // Adapted from react-wordgard's TextNodeView (by way of vue-wordgard's) for Svelte: a bare text
 // node, written only when its text changed from what we last wrote. The browser's edits are
 // undone before a draw (the core's `restore`), and a composition's node holds what we last wrote.
-import type { DrawContext, Part, TextPart } from "./ChildNodeViews.js";
+import type { DrawContext, Part, TextPart } from "./parts.js";
 
 export const TextNodeView = (
   before: Part | undefined,

@@ -21,7 +21,7 @@ import {
   destroyPart,
   placeParts,
   placedFirst,
-} from "./ChildNodeViews.js";
+} from "./parts.js";
 import { mountDecoration } from "./DecorationView.js";
 
 // Draws what's wrapped, its root given to `rooted`.

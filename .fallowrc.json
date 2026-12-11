@@ -1,0 +1,37 @@
+{
+  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
+  // Published: their entries' exports are public API.
+  "publicPackages": ["@stesura/*"],
+  // Files loaded by name or path, which fallow can't follow.
+  "entry": [
+    // demo/vue/index.html and demo/svelte/index.html (npm run demo:vue, demo:svelte).
+    "demo/vue/main.ts",
+    "demo/svelte/main.ts",
+    // vite.config.ts: the synced Wordgard tests' redirect targets, and a setup file.
+    "packages/*/src/testing/wordgardEditor.ts",
+    "test/view-svelte/skipPending.ts",
+    // Found by svelte-check and svelte-package.
+    "bench/svelte.config.js",
+    "packages/svelte/svelte.config.js"
+  ],
+  "ignoreExports": [
+    // Copied from Wordgard's tests (npm run sync-wordgard-tests), kept as they are.
+    { "file": "test/wordgard/**", "exports": ["*"] }
+  ],
+  "ignoreDependencies": [
+    // Named by string in bench/vitest.config.ts.
+    "prosemirror-transform"
+  ],
+  // Overrides of the methods Wordgard calls.
+  "usedClassMembers": [
+    { "extends": "Wordgard", "members": ["focus", "flush"] },
+    { "extends": "DocTile", "members": ["updateRanges"] }
+  ],
+  "rules": {
+    // The contexts are given through the maps each doc tile mounts its components with.
+    "unprovided-injects": "off",
+    // The root package is private: its demos and bench import the frameworks. What the published
+    // packages may import is dependency-cruiser's (npm run check:deps).
+    "dev-dependencies-in-production": "off"
+  }
+}

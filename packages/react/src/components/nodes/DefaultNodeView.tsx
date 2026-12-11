@@ -3,6 +3,7 @@
 // `toDOM` to check for. Native widgets draw nothing: ReactDocTile puts their DOM in place.
 import React, {
   Component,
+  type ComponentType,
   type ContextType,
   type ReactElement,
   type ReactNode,
@@ -14,6 +15,7 @@ import { NodeWrapperContext } from "../../contexts/NodeWrapperContext.js";
 import { DrawnRoot, NodeRootPropsBoundary } from "../NodeRootProps.js";
 import type { NodeWrappers } from "../../decorations/ReactNodeWrapper.js";
 import {
+  type ChildView,
   type DecoElt,
   type NodeCell,
   type NodeView,
@@ -27,13 +29,16 @@ import {
   viewRoot,
 } from "@stesura/wordgard-view";
 import { attrsToRecord, eltProps, reactTagName } from "../../helpers/index.js";
-import { ChildNodeViews } from "../ChildNodeViews.js";
 import { ShapeView } from "../ShapeView.js";
 import { WidgetView } from "../WidgetView.js";
 import { WrapperView } from "../WrapperView.js";
 
+// ChildNodeViews, which draws a node's content.
+type Content = ComponentType<{ views: readonly ChildView[] }>;
+
 type Props = {
   cell: NodeCell;
+  Content: Content;
 };
 
 // What every part of a node's shape is drawn with: the node, its content for
@@ -158,13 +163,14 @@ const draw = (
   { node, shape, children }: NodeView,
   wrapped: boolean,
   ref: DOMRef,
-  widgetRef: DOMRef
+  widgetRef: DOMRef,
+  Content: Content
 ) => {
   if (!(shape instanceof Elt))
     return isComponentWidget(shape) ? <WidgetView widget={shape} outerRef={widgetRef} /> : null;
   // Keyed, so React keeps the content where a shape moves its hole: the tile
   // build counts on an element React kept keeping its content.
-  const views = node.isPlot && children ? <ChildNodeViews key="content" views={children} /> : null;
+  const views = node.isPlot && children ? <Content key="content" views={children} /> : null;
   // Whatever draws the node (Wordgard, a React shape or wrapper), its wrappers' props stay off
   // the nodes in its content. Wrappers come and go only with a reconfiguration, which draws the
   // node anew anyway (`wrap`).
@@ -251,7 +257,7 @@ export class DefaultNodeView extends Component<Props> {
       this.context,
       view.node,
       this.getPos,
-      draw(view, wrapped, this.rootRef, this.widgetRef)
+      draw(view, wrapped, this.rootRef, this.widgetRef, this.props.Content)
     );
   }
 }

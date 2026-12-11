@@ -5,7 +5,7 @@ import { type DecorationHandlers, rootReplaced } from "@stesura/wordgard-view";
 import { type DecorationContextValue, DecorationKey } from "../contexts/DecorationContext.js";
 import { box } from "../helpers/box.svelte.js";
 import type { AnyComponent } from "../helpers/mountRoot.js";
-import { type DrawContext, type RootPart, replaceRoot } from "./ChildNodeViews.js";
+import { type DrawContext, type RootPart, replaceRoot } from "./parts.js";
 
 export type Decoration = {
   readonly key: string;

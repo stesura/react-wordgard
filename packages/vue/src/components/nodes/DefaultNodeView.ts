@@ -38,19 +38,23 @@ import { decorationProps, eltProps } from "../../helpers/props.js";
 import { type DOMRef, withRef } from "../../helpers/refs.js";
 import { updateInFlush } from "../../sync.js";
 import { vueWords } from "../../words.js";
-import { type DrawnList, drawList, renderChildViews } from "../ChildNodeViews.js";
+import { type DrawnList, drawList } from "../drawList.js";
 import { NodeWrapperView } from "../NodeWrapperView.js";
 import { ShapeView } from "../ShapeView.js";
 import { WidgetView } from "../WidgetView.js";
 import { WrapperView } from "../WrapperView.js";
 
+// ChildNodeViews's renderChildViews.
+type Content = (views: readonly ChildView[]) => VNode[];
+
 // What every part of a node's shape is drawn with: the node, its content's
-// views (for a Vue shape) and vnodes (for the hole of one Wordgard draws), and
-// whether the node is selected, for the Vue decorations in it.
+// views (for a Vue shape) and vnodes (for the hole of one Wordgard draws, kept
+// or `fresh`), and whether the node is selected, for the Vue decorations in it.
 type NodeDraw = {
   node: Node;
   views: readonly ChildView[] | null;
-  content: (views: readonly ChildView[]) => VNode[];
+  content: Content;
+  fresh: Content;
   selected: boolean;
   // It has node wrappers, whose attributes fall through to its root element.
   wrapped: boolean;
@@ -83,7 +87,7 @@ const renderShape = (
   if (isComponentWrapper(elt)) {
     // Drawn in the wrapper's own render, which can put it elsewhere: the
     // content's vnodes are made anew.
-    const fresh = { ...draw, content: renderChildViews };
+    const fresh = { ...draw, content: draw.fresh };
     const wrapped = (wrappedRef: DOMRef) => renderWrapped(fresh, elt, inner, wrappedRef);
     return h(WrapperView, { key, elt, node, wrapped, selected, outerRef: ref });
   }
@@ -137,16 +141,17 @@ const drawView = (
   wrapped: boolean,
   ref: DOMRef,
   widgetRef: DOMRef,
-  content: NodeDraw["content"]
+  content: Content,
+  fresh: Content
 ): VNode => {
   if (!(shape instanceof Elt)) return h(WidgetView, { widget: shape, outerRef: widgetRef });
   const views = node.isPlot ? children : null;
-  const draw = { node, views, content, selected: isSelected(shape), wrapped };
+  const draw = { node, views, content, fresh, selected: isSelected(shape), wrapped };
   return renderShape(draw, shape, true, undefined, ref, true);
 };
 
 export const DefaultNodeView = defineComponent(
-  (props: { cell: NodeCell }) => {
+  (props: { cell: NodeCell; content: Content }) => {
     // A reconfiguration changing the wrappers draws a node whose view is kept.
     const wrappers = inject(NodeWrappersKey, null);
     updateInFlush();
@@ -197,16 +202,16 @@ export const DefaultNodeView = defineComponent(
       content = null;
       const { shape } = view;
       const list = (views: readonly ChildView[]) => {
-        if (components || !(shape instanceof Elt)) return renderChildViews(views);
-        const next = drawList(views, last?.shape.eq(shape) ? last.list : null);
+        if (components || !(shape instanceof Elt)) return props.content(views);
+        const next = drawList(views, last?.shape.eq(shape) ? last.list : null, props.content);
         content = { shape, list: next };
         return next.vnodes;
       };
-      const drawing = () => drawView(view, wrapped, rootRef, widgetRef, list);
+      const drawing = () => drawView(view, wrapped, rootRef, widgetRef, list, props.content);
       if (!components) return drawing();
       if (nodeProps.node != view.node) nodeProps = { node: view.node, getPos };
       return h(NodeWrapperView, { components, index: 0, nodeProps, draw: drawing });
     };
   },
-  { props: ["cell"] }
+  { props: ["cell", "content"] }
 );

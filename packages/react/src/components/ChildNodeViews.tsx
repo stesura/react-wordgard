@@ -1,5 +1,6 @@
 // Named after react-prosemirror's ChildNodeViews, rewritten for Wordgard: draws what iterDeco lays
-// out. Native widgets aren't React's: ReactDocTile puts their DOM in place after the commit.
+// out. Native widgets aren't React's: ReactDocTile puts their DOM in place after the commit. The
+// node and mark views are given what draws their content: they don't import this module back.
 import React, { memo } from "react";
 
 import {
@@ -20,15 +21,23 @@ type Props = {
   views: readonly ChildView[];
 };
 
-export const renderChildViews = (views: readonly ChildView[]) =>
+const renderChildViews = (views: readonly ChildView[]) =>
   childViewKeys(views).map(({ view, key }) => {
     switch (view.type) {
       case "node":
-        return <DefaultNodeView key={key} cell={cellOf(view)} />;
+        return <DefaultNodeView key={key} cell={cellOf(view)} Content={ChildNodeViews} />;
       case "text":
         return <TextNodeView key={key} text={view.text} />;
       case "wrapper":
-        return <MarkView key={key} elt={view.elt} views={view.children} mark={view.mark} />;
+        return (
+          <MarkView
+            key={key}
+            elt={view.elt}
+            views={view.children}
+            mark={view.mark}
+            render={renderChildViews}
+          />
+        );
       case "buffer":
         return <SeparatorHackView key={key} />;
       case "composition":

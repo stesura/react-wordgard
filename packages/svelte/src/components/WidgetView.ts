@@ -11,7 +11,7 @@ import {
   widgetRoot,
 } from "@stesura/wordgard-view";
 import { widgetComponent } from "../decorations/SvelteWidgetType.js";
-import type { DrawContext, Part, RootPart } from "./ChildNodeViews.js";
+import type { DrawContext, Part, RootPart } from "./parts.js";
 import { mountDecoration } from "./DecorationView.js";
 
 export type WidgetDraw = {

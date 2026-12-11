@@ -1,7 +1,7 @@
 // Adapted from react-wordgard's DocNodeView (by way of vue-wordgard's) for Svelte: Wordgard's
 // content element itself, its children the document's content. Its own attributes are Wordgard's.
 import type { ChildView } from "@stesura/wordgard-view";
-import { type DrawContext, type DrawnList, drawList, placeParts } from "../ChildNodeViews.js";
+import { type DrawContext, type DrawnList, drawList, placeParts } from "../parts.js";
 
 export const DocNodeView = (
   dom: Element,

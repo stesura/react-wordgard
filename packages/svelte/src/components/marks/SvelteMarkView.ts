@@ -14,7 +14,7 @@ import {
 } from "@stesura/wordgard-view";
 import { markComponent } from "../../decorations/SvelteMarkType.js";
 import { type Slot, createSlot } from "../../helpers/slot.js";
-import { type DrawContext, type Part, type RootPart, destroyPart } from "../ChildNodeViews.js";
+import { type DrawContext, type Part, type RootPart, destroyPart } from "../parts.js";
 import { mountDecoration } from "../DecorationView.js";
 import { type Content, drawContent } from "../ShapeView.js";
 

@@ -8,7 +8,7 @@
 import { getAllContexts } from "svelte";
 import type { Attachment } from "svelte/attachments";
 
-import type { DrawContext } from "../components/ChildNodeViews.js";
+import type { DrawContext } from "../components/parts.js";
 
 export type Slot = {
   // For the component's props.

@@ -8,7 +8,7 @@ import { Attributes, type Node } from "wordgard/doc";
 import { DecorationKey } from "../contexts/DecorationContext.js";
 import { type WrappedContextValue, WrappedKey } from "../contexts/WrappedContext.js";
 import type { AnyComponent, Bare } from "../helpers/mountRoot.js";
-import type { DrawContext } from "./ChildNodeViews.js";
+import type { DrawContext } from "./parts.js";
 
 export type NodeProps = { readonly node: Node; readonly getPos: () => number };
 

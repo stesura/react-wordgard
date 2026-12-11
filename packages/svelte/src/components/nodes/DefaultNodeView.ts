@@ -29,7 +29,7 @@ import {
   drawList,
   fill,
   owners,
-} from "../ChildNodeViews.js";
+} from "../parts.js";
 import type { AnyComponent } from "../../helpers/mountRoot.js";
 import { type NodeProps, NodeWrapperView, type Wrapping } from "../NodeWrapperView.js";
 import { ShapeView } from "../ShapeView.js";
@@ -242,14 +242,6 @@ const listen = (part: NodePart, cell: NodeCell) => {
   if (part.cell.listener == part.listener) part.cell.listener = null;
   part.cell = cell;
   cell.listener = part.listener;
-};
-
-export const destroyNode = (part: NodePart) => {
-  part.alive = false;
-  part.context.nodes.delete(part);
-  if (part.cell.listener == part.listener) part.cell.listener = null;
-  if (part.tree) destroyPart(part.tree);
-  part.wrapping?.destroy();
 };
 
 // Draws the nodes whose cells got a view, after their lists: a node still

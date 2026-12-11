@@ -2,7 +2,7 @@
 // mark, or the span of a text run's attribute-shaped marks, its content as its own children, or a
 // Svelte mark.
 import { type ChildView, viewRoot } from "@stesura/wordgard-view";
-import { type DrawContext, ElementView, type Part, drawList, fill } from "../ChildNodeViews.js";
+import { type DrawContext, ElementView, type Part, drawList, fill } from "../parts.js";
 import { SvelteMarkView } from "./SvelteMarkView.js";
 
 type WrapperView = Extract<ChildView, { type: "wrapper" }>;

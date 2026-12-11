@@ -24,7 +24,7 @@ import {
   destroyPart,
   drawList,
   placeParts,
-} from "./ChildNodeViews.js";
+} from "./parts.js";
 import { mountDecoration } from "./DecorationView.js";
 
 export type ShapeDraw = {

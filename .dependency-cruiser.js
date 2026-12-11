@@ -70,13 +70,12 @@ export default {
     {
       name: "no-circular",
       comment:
-        "Type-only imports don't run, and each view's ChildNodeViews renders the node and mark views that render it.",
+        "Type-only imports don't run. The node and mark views are given what draws their content, so they don't import ChildNodeViews back.",
       severity: "error",
       from: {},
       to: {
         circular: true,
         viaOnly: { dependencyTypesNot: ["type-only"] },
-        viaNot: "^packages/(react|vue|svelte)/src/components/ChildNodeViews\\.tsx?$",
       },
     },
     {
