@@ -54,17 +54,16 @@
   "health": {
     // ESLint's sonarjs/cognitive-complexity limit.
     "maxCognitive": 25,
-    // Copied from Wordgard's tests; the bench measures, it ships nothing.
-    "ignore": ["test/wordgard/**", "bench/**"],
+    // Copied from Wordgard (its tests, and DecoIterator.ts from its decoration.ts), kept diffable
+    // with upstream; the bench measures, it ships nothing.
+    "ignore": ["test/wordgard/**", "packages/core/src/decorations/DecoIterator.ts", "bench/**"],
     // Ceilings at today's values: growing past them reports again.
     "thresholdOverrides": [
       {
-        "files": ["packages/core/src/decorations/DecoIterator.ts"],
-        "functions": ["walk", "next", "tagShape"],
-        "maxCyclomatic": 28,
-        "maxCognitive": 49,
-        "maxCrap": 200,
-        "reason": "Copied from Wordgard, kept diffable with upstream"
+        "files": ["packages/core/src/tile.ts"],
+        "functions": ["addBlockSeparators"],
+        "maxCrap": 80,
+        "reason": "Copied from Wordgard (ensureBlockSeparators), kept diffable with upstream"
       },
       {
         "files": ["packages/core/src/decorations/sameViews.ts"],
