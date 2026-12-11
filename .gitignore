@@ -7,17 +7,16 @@ dist/
 # Turborepo's cache
 .turbo/
 
-# svelte-package's temporary output
-.svelte-kit/
-
 # Copied in at pack time (scripts/copy-skill-reference.js)
 /packages/vue/skills/vue-wordgard/references/wordgard.md
-/packages/svelte/skills/svelte-wordgard/references/wordgard.md
 
 # The workspace's package.json while npm packs the stripped one (scripts/pack-manifest.js)
 /packages/*/package.json.dev
 
 node_modules
+
+# Istanbul's report (npm run test:coverage)
+coverage/
 
 # Screenshots Vitest's browser mode takes of failing tests
 .vitest/

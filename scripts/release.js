@@ -3,7 +3,7 @@
 //
 //   npm run release:prepare -- <version>   CHANGELOGs and versions set, checks
 //                                          and tests run locally, on React 18
-//                                          and 19, and Svelte's HMR
+//                                          and 19
 //   (commit and push)
 //   npm run release:publish                CI run on the pushed commit, then
 //                                          npm publish, tag, GitHub release,
@@ -114,7 +114,6 @@ const prepare = (version) => {
   npm("run", "check:pack");
   npm("test");
   npm("run", "test:react19");
-  npm("run", "test:svelte-hmr");
   console.log(`\nReady: commit and push, then npm run release:publish.`);
 };
 

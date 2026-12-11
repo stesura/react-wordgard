@@ -10,15 +10,7 @@ const ruleIds = new Set(config.flatMap((block) => Object.keys(block.rules ?? {})
 export default [
   ...config,
   {
-    ignores: [
-      "**/*.js",
-      "**/*.svelte",
-      "bench/**",
-      "demo/**",
-      "test/**",
-      "*.ts",
-      "**/tsup.config.ts",
-    ],
+    ignores: ["**/*.js", "bench/**", "demo/**", "test/**", "*.ts", "**/tsup.config.ts"],
   },
   { rules: Object.fromEntries([...ruleIds].map((id) => [id, "off"])) },
   { linterOptions: { reportUnusedDisableDirectives: "off", reportUnusedInlineConfigs: "off" } },

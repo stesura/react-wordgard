@@ -51,7 +51,7 @@ const targets = (pkg) => {
         : typeof target == "object" && target != null
           ? Object.values(target).flatMap(of)
           : [];
-  return of([pkg.main, pkg.module, pkg.types, pkg.typings, pkg.svelte, pkg.bin, pkg.exports]);
+  return of([pkg.main, pkg.module, pkg.types, pkg.typings, pkg.bin, pkg.exports]);
 };
 
 const out = mkdtempSync(join(tmpdir(), "check-pack-"));

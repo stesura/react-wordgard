@@ -1,4 +1,4 @@
-// The demo's resizable figure, shared by its React, Vue and Svelte figure widgets: a block image
+// The demo's resizable figure, shared by its React and Vue figure widgets: a block image
 // resized by dragging its handles, after Stesura's ImageResizeFrame, simplified: width only
 // (Wordgard's ImageSize mark), the image itself previews the drag, and the size commits once, on
 // release.

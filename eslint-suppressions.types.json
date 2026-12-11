@@ -20,21 +20,6 @@
       "count": 1
     }
   },
-  "packages/svelte/src/__tests__/svelteBehaviour.browser.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "packages/svelte/src/__tests__/svelteRandom.browser.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "packages/svelte/src/__tests__/teardown.browser.test.ts": {
-    "@typescript-eslint/no-unsafe-call": {
-      "count": 1
-    }
-  },
   "packages/vue/src/VueDocTile.ts": {
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 3

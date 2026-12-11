@@ -4,15 +4,10 @@
   "publicPackages": ["@stesura/*"],
   // Files loaded by name or path, which fallow can't follow.
   "entry": [
-    // demo/vue/index.html and demo/svelte/index.html (npm run demo:vue, demo:svelte).
+    // demo/vue/index.html (npm run demo:vue).
     "demo/vue/main.ts",
-    "demo/svelte/main.ts",
-    // vite.config.ts: the synced Wordgard tests' redirect targets, and a setup file.
-    "packages/*/src/testing/wordgardEditor.ts",
-    "test/view-svelte/skipPending.ts",
-    // Found by svelte-check and svelte-package.
-    "bench/svelte.config.js",
-    "packages/svelte/svelte.config.js"
+    // vite.config.ts: the synced Wordgard tests' redirect targets.
+    "packages/*/src/testing/wordgardEditor.ts"
   ],
   "ignoreExports": [
     // Copied from Wordgard's tests (npm run sync-wordgard-tests), kept as they are.
@@ -45,10 +40,7 @@
       "dup:7a483063:2",
       "dup:7cb7df30:2",
       // Bench fixtures.
-      "dup:28f2ee31:2",
-      // Svelte's shape, wrapper and mark parts: alike at first, apart after.
-      "dup:61479ec1:2",
-      "dup:d6278966:2"
+      "dup:28f2ee31:2"
     ]
   },
   "health": {
@@ -59,12 +51,6 @@
     "ignore": ["test/wordgard/**", "packages/core/src/decorations/DecoIterator.ts", "bench/**"],
     // Ceilings at today's values: growing past them reports again.
     "thresholdOverrides": [
-      {
-        "files": ["packages/core/src/tile.ts"],
-        "functions": ["addBlockSeparators"],
-        "maxCrap": 80,
-        "reason": "Copied from Wordgard (ensureBlockSeparators), kept diffable with upstream"
-      },
       {
         "files": ["packages/core/src/decorations/sameViews.ts"],
         "functions": ["sameView"],

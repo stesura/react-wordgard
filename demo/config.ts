@@ -1,4 +1,4 @@
-// The demo's editor configuration, shared by its React, Vue and Svelte demos, each giving the
+// The demo's editor configuration, shared by its React and Vue demos, each giving the
 // decorations its own components draw. Tables come without their extension's cell selection.
 import { Command, Menu, toggleBlock } from "wordgard/command";
 import { Wordgard, dropCursor, menuBar } from "wordgard/editor";

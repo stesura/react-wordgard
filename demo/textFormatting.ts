@@ -1,4 +1,4 @@
-// The text menu's buttons and what they read, shared by the React, Vue and Svelte demos' TextMenu:
+// The text menu's buttons and what they read, shared by the React and Vue demos' TextMenu:
 // a floating formatting toolbar over a text selection, after Stesura's text menu, simplified:
 // marks only.
 import { Command, canAddMarkInRange, toggleMark } from "wordgard/command";

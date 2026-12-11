@@ -1,7 +1,6 @@
-// Not in react-prosemirror: a decoration's root its component replaced (React: another element or
-// key from its own state; Svelte: a block at its top switching, an HMR update). Outside the flush,
-// the tiles are still over the old root until they're rebuilt over the new one (tile.ts,
-// `rebuildRoots`), and the records of the swap aren't edits.
+// Not in react-prosemirror: a decoration's root its component replaced (another element or key
+// from its own state). Outside the flush, the tiles are still over the old root until they're
+// rebuilt over the new one (tile.ts, `rebuildRoots`), and the records of the swap aren't edits.
 
 // A new root, and the root its tiles are over.
 const tiledRoots = new WeakMap<Element, Element>();

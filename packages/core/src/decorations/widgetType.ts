@@ -49,7 +49,7 @@ export const widgetRegistry = <Draw>() => {
   };
   return {
     define,
-    // For a renderer whose draw is the component itself (Vue's, Svelte's).
+    // For a renderer whose draw is the component itself (Vue's).
     create: <Param>({
       component,
       element,

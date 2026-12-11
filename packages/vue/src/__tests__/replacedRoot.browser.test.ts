@@ -1,7 +1,6 @@
 // Adapted from react-wordgard's replacedRoot browser test for Vue: a shape or widget whose component
 // replaces its root element from its own state (another `:key`, which the contract advises
-// against). The tiles are rebuilt over the new root before Wordgard reads them, as React's and
-// Svelte's.
+// against). The tiles are rebuilt over the new root before Wordgard reads them, as React's.
 import { defineComponent, nextTick, ref } from "vue";
 import { Decoration, type Wordgard } from "wordgard/editor";
 import { basicSchema, blockquote } from "wordgard/schema";

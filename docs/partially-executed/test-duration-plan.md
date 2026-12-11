@@ -278,3 +278,10 @@ No test took more than a quarter of its timeout. The three `vi.waitFor` tests, w
 - Question 6.
 - "Maps coordinates the same way" keeps its own 60 s timeout (from 0.1.0, not one of the
   2026-11-21 patches).
+
+### 2026-12-11: Svelte dropped
+
+svelte-wordgard and its four `view-svelte*` projects are gone (deprecated on npm at 0.4.9). They
+were the slowest projects and the source of the recurring Firefox session timeouts ("Failed to
+connect to the browser session", `view-svelte (firefox)` "can handle random changes"). The
+timings above include them; re-measure before acting on the open points.

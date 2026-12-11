@@ -1,4 +1,4 @@
-// What the React, Vue and Svelte demos' MentionMenu read and do: suggestions for a mention. Typing
+// What the React and Vue demos' MentionMenu read and do: suggestions for a mention. Typing
 // `@` and a name lists the matching people; arrows move, Enter or a click inserts, Escape
 // dismisses.
 import { Leaf, Slice } from "wordgard/doc";

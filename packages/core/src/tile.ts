@@ -69,10 +69,6 @@ export type Renderer = {
   readonly redrawsAll: (before: GardState, after: GardState) => boolean;
   // How errors name the framework, and their advice.
   readonly words: Words;
-  // Puts in place what components drew on their own, before the DOM
-  // observer's records are read (Svelte's roots replaced in its holder), and
-  // says whether it could: the shapes are rebuilt later if not.
-  readonly settle?: () => boolean;
 };
 
 // A renderer drawing in the app's tree: `prepare` hands it the first layout,
@@ -655,7 +651,6 @@ const addChildTiles = (
   start: number,
   kept: boolean
 ) => {
-  const { TextTile, WidgetTile } = getTileClasses();
   const place: ChildPlace = { plot, cursor, context, pool, kept, pos: start };
   const add = (tile: Tile) => {
     parent.addChild(tile);
@@ -676,43 +671,52 @@ const addChildTiles = (
       add(widgetNodeTile(view, view.shape, place));
       continue;
     }
-    // In a kept element, a view laid out before, the same object, is one React
-    // skipped (DefaultNodeView's memo): its DOM and tile are as they were.
-    // Not when React drew it anew, its old DOM gone: the document after an
-    // error, a node whose wrappers changed, content its shape moved.
-    const known = kept && cursor.canSkip && view.type == "node" ? viewTiles.get(view) : undefined;
-    const same = known?.dom.parentNode == parent.dom ? known : undefined;
-    const dom = same ? same.dom : cursor.next();
-    if (same) cursor.skip(same.dom);
-    switch (view.type) {
-      case "text":
-        if (!(dom instanceof Text)) throw new Error("Expected a text node");
-        context.rendered.texts.set(dom, { key: keyAt(i), text: view.text });
-        add(synced(new TextTile(view.text, dom)));
-        break;
-      case "composition":
-        if (!context.composition || dom !== context.composition.node)
-          throw new Error("Expected the composition's node");
-        add(compositionTile(dom, context.composition));
-        break;
-      case "node":
-        add(eltNodeTile(view, dom, same, place));
-        break;
-      case "wrapper":
-        add(wrapperTile(view, dom, keyAt(i), place));
-        break;
-      case "buffer": {
-        const side = view.side < 0 ? TileFlag.PointBefore : TileFlag.PointAfter;
-        const element = elementOf(dom, "a buffer");
-        add(synced(new WidgetTile(Widget.img, null, TileFlag.Point | side, element)));
-        break;
-      }
-      case "trailingHack": {
-        const element = elementOf(dom, "the trailing <br>");
-        const flags = TileFlag.Point | TileFlag.PointAfter;
-        add(synced(new WidgetTile(Widget.br, null, flags, element)));
-        break;
-      }
+    add(drawnViewTile(view, parent, () => keyAt(i), place));
+  }
+};
+
+// In a kept element, a view laid out before, the same object, is one React
+// skipped (DefaultNodeView's memo): its DOM and tile are as they were. Not
+// when React drew it anew, its old DOM gone: the document after an error, a
+// node whose wrappers changed, content its shape moved.
+const skippedTile = (view: ChildView, parent: CompositeTile, { kept, cursor }: ChildPlace) => {
+  const known = kept && cursor.canSkip && view.type == "node" ? viewTiles.get(view) : undefined;
+  return known?.dom.parentNode == parent.dom ? known : undefined;
+};
+
+// The tile of a view React drew, over the cursor's next node in `parent`.
+const drawnViewTile = (
+  view: Exclude<ChildView, WidgetChildView>,
+  parent: CompositeTile,
+  key: () => string,
+  place: ChildPlace
+): Tile => {
+  const { TextTile, WidgetTile } = getTileClasses();
+  const { context, cursor } = place;
+  const same = skippedTile(view, parent, place);
+  const dom = same ? same.dom : cursor.next();
+  if (same) cursor.skip(same.dom);
+  switch (view.type) {
+    case "text":
+      if (!(dom instanceof Text)) throw new Error("Expected a text node");
+      context.rendered.texts.set(dom, { key: key(), text: view.text });
+      return synced(new TextTile(view.text, dom));
+    case "composition":
+      if (!context.composition || dom !== context.composition.node)
+        throw new Error("Expected the composition's node");
+      return compositionTile(dom, context.composition);
+    case "node":
+      return eltNodeTile(view, dom, same, place);
+    case "wrapper":
+      return wrapperTile(view, dom, key(), place);
+    case "buffer": {
+      const side = view.side < 0 ? TileFlag.PointBefore : TileFlag.PointAfter;
+      const element = elementOf(dom, "a buffer");
+      return synced(new WidgetTile(Widget.img, null, TileFlag.Point | side, element));
+    }
+    case "trailingHack": {
+      const element = elementOf(dom, "the trailing <br>");
+      return synced(new WidgetTile(Widget.br, null, TileFlag.Point | TileFlag.PointAfter, element));
     }
   }
 };
@@ -1115,40 +1119,46 @@ const reactShapeTile = (
   if (handle.wrapper && content && owner) removeWidgetDOM(owner, content);
   const addChrome = (tile: CompositeTile, child: ChildNode, after: number) =>
     addChromeTile(tile, child, TileFlag.Point | TileFlag.NodeInner | after);
-  const build = (element: Element, own: DecoElt, tag: DocNode.Tag | null, flags: number): Tile => {
-    const previous = element.wgTile ?? null;
-    const tile =
-      element == content && !handle.wrapper
-        ? EltTile.of(own, tag, flags, tag ? length : 0, element)
-        : ownTile(own, tag, flags, tag ? length : 0, element);
-    shapeTiles.add(tile);
-    if (element == content && !handle.wrapper) {
-      tile.flags |= TileFlag.PlotContent;
-      const { before, after } = contentChrome(element, container, words);
-      for (const child of before) addChrome(tile, child, 0);
-      const cursor = childCursor(element, words, new Set([...before, ...after]));
-      cursor.lead(before);
-      fill(tile, cursor, widgetPool(moved ?? previous));
-      for (const child of after) addChrome(tile, child, TileFlag.AfterContent);
-      if (blocks) addBlockSeparators(tile, cursor, context);
-      finish(cursor, context);
-    } else {
-      let after = 0;
-      for (const child of [...element.childNodes]) {
-        if (handle.wrapper && child == content) {
-          const inside = { ...shapeContext, inEditable, afterContent: after };
-          tile.addChild(wrappedTile(elt, content, inside));
-          after = TileFlag.AfterContent;
-        } else if (child instanceof Element && child.contains(content)) {
-          const structure = Elt.mk(child.localName, hole ? [0] : []);
-          makeEditable(child);
-          tile.addChild(build(child, structure, null, innerFlags | after));
-          after = TileFlag.AfterContent;
-        } else {
-          addChrome(tile, child, after);
-        }
+  // The content element: its plot's tiles between the chrome before and after.
+  const fillContent = (tile: CompositeTile, element: Element, previous: Tile | null) => {
+    tile.flags |= TileFlag.PlotContent;
+    const { before, after } = contentChrome(element, container, words);
+    for (const child of before) addChrome(tile, child, 0);
+    const cursor = childCursor(element, words, new Set([...before, ...after]));
+    cursor.lead(before);
+    fill(tile, cursor, widgetPool(moved ?? previous));
+    for (const child of after) addChrome(tile, child, TileFlag.AfterContent);
+    if (blocks) addBlockSeparators(tile, cursor, context);
+    finish(cursor, context);
+  };
+  // An element of the structure: the one on the way to the content is
+  // structure, the rest chrome.
+  const addStructure = (tile: CompositeTile, element: Element) => {
+    let after = 0;
+    for (const child of [...element.childNodes]) {
+      if (handle.wrapper && child == content) {
+        const inside = { ...shapeContext, inEditable, afterContent: after };
+        tile.addChild(wrappedTile(elt, content, inside));
+        after = TileFlag.AfterContent;
+      } else if (child instanceof Element && child.contains(content)) {
+        const structure = Elt.mk(child.localName, hole ? [0] : []);
+        makeEditable(child);
+        tile.addChild(build(child, structure, null, innerFlags | after));
+        after = TileFlag.AfterContent;
+      } else {
+        addChrome(tile, child, after);
       }
     }
+  };
+  const build = (element: Element, own: DecoElt, tag: DocNode.Tag | null, flags: number): Tile => {
+    const previous = element.wgTile ?? null;
+    const isContent = element == content && !handle.wrapper;
+    const tile = isContent
+      ? EltTile.of(own, tag, flags, tag ? length : 0, element)
+      : ownTile(own, tag, flags, tag ? length : 0, element);
+    shapeTiles.add(tile);
+    if (isContent) fillContent(tile, element, previous);
+    else addStructure(tile, element);
     if (!(tile.flags & TileFlag.Atom)) tile.length = childrenLength(tile);
     return synced(tile);
   };
@@ -1774,20 +1784,14 @@ const shapeObservers = new WeakMap<
   { observer: MutationObserver; changed: Set<Element>; discard: () => void }
 >();
 
-// What the renderer has left to put in place first (`Renderer.settle`):
-// whether it could.
-const settle = (wg: Wordgard) => roots.get(wg.contentDOM)?.renderer.settle?.() ?? true;
-
 export const observeShapes = (wg: Wordgard, queue: (records: MutationRecord[]) => void) => {
   const changed = new Set<Element>();
   // Wordgard also takes records outside the flush (`focus`, through `clear`):
   // the shapes are rebuilt there too, before it reads the tiles.
   class ShapeObserver extends MutationObserver {
     takeRecords() {
-      const settled = settle(wg);
       const kept = sortRecords(super.takeRecords(), changed, holdsText, wg.contentDOM);
-      // Else rebuilt once the renderer has put its DOM in place.
-      if (settled) rebuildShapes(wg);
+      rebuildShapes(wg);
       return kept;
     }
 
@@ -1802,7 +1806,6 @@ export const observeShapes = (wg: Wordgard, queue: (records: MutationRecord[]) =
     }
   }
   const observer = new ShapeObserver((records) => {
-    const settled = settle(wg);
     const kept = sortRecords(
       [...records, ...observer.pending()],
       changed,
@@ -1810,7 +1813,7 @@ export const observeShapes = (wg: Wordgard, queue: (records: MutationRecord[]) =
       wg.contentDOM
     );
     if (kept.length) queue(kept);
-    if (settled) rebuildShapes(wg);
+    rebuildShapes(wg);
   });
   shapeObservers.set(wg, { observer, changed, discard: () => observer.discard() });
   return observer;

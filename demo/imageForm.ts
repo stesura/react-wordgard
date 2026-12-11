@@ -1,4 +1,4 @@
-// The demo's image insertion, shared by its React, Vue and Svelte forms: a menu bar button opening a
+// The demo's image insertion, shared by its React and Vue forms: a menu bar button opening a
 // form that asks for an image's link and alt text, then inserts it as a block figure, after
 // Wordgard's image dialog. The button only toggles a state field: each renderer draws the form.
 import { Menu } from "wordgard/command";

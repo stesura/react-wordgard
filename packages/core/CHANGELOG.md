@@ -1,3 +1,9 @@
+## Unreleased
+
+### Breaking changes
+
+`Renderer.settle` is removed: svelte-wordgard, its only user, is discontinued.
+
 ## 0.4.9 (2026-12-11)
 
 No changes of its own: released with the other packages.

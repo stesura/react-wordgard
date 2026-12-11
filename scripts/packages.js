@@ -5,6 +5,4 @@ import { fileURLToPath } from "node:url";
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-export const packages = ["core", "react", "vue", "svelte"].map((dir) =>
-  join(root, "packages", dir)
-);
+export const packages = ["core", "react", "vue"].map((dir) => join(root, "packages", dir));

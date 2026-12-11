@@ -8,15 +8,14 @@ import noUnsanitized from "eslint-plugin-no-unsanitized";
 import reactHooks from "eslint-plugin-react-hooks";
 import regexp from "eslint-plugin-regexp";
 import sonarjs from "eslint-plugin-sonarjs";
-import svelte from "eslint-plugin-svelte";
 import unicorn from "eslint-plugin-unicorn";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
 const { rules: reactHooksRules } = reactHooks.configs.flat.recommended;
 
-const sources = ["**/*.ts", "**/*.tsx", "**/*.svelte"];
-const shipped = ["packages/*/src/**/*.{ts,tsx,svelte}", "demo/**/*.{ts,tsx,svelte}"];
+const sources = ["**/*.ts", "**/*.tsx"];
+const shipped = ["packages/*/src/**/*.{ts,tsx}", "demo/**/*.{ts,tsx}"];
 
 // The flush orders the views' work: a deferral hides an ordering bug.
 const deferral = {
@@ -67,7 +66,7 @@ const neverDisabled = [
 
 export default tseslint.config(
   // test/wordgard/ holds unchanged copies of Wordgard's tests.
-  { ignores: ["**/dist/", "**/.svelte-kit/", "demo-dist/", "test/wordgard/"] },
+  { ignores: ["**/dist/", "demo-dist/", "test/wordgard/"] },
   js.configs.recommended,
   tseslint.configs.recommended,
   {
@@ -174,14 +173,6 @@ export default tseslint.config(
     rules: { "no-restricted-syntax": ["error", deferral, noUseEffect] },
   },
   {
-    // import-x reads what a file imports with the file's own parser, and Svelte's can't read a
-    // `.d.ts`.
-    files: ["**/*.svelte"],
-    rules: Object.fromEntries(
-      Object.keys(importX.rules).map((rule) => [`import-x/${rule}`, "off"])
-    ),
-  },
-  {
     // Tests: partial mocks and `!` are allowed.
     files: tests,
     rules: {
@@ -243,23 +234,10 @@ export default tseslint.config(
     files: ["scripts/**/*.js"],
     rules: { "no-console": "off" },
   },
-  // Vue's composables run once, in `setup`, and Svelte's in a component's script: React's rules
-  // don't apply.
+  // Vue's composables run once, in `setup`: React's rules don't apply.
   {
-    files: [
-      "packages/vue/**/*.ts",
-      "demo/vue/**/*.ts",
-      "packages/svelte/**/*.{ts,svelte}",
-      "demo/svelte/**/*.{ts,svelte}",
-      "bench/svelte/**/*.svelte",
-    ],
+    files: ["packages/vue/**/*.ts", "demo/vue/**/*.ts"],
     rules: Object.fromEntries(Object.keys(reactHooksRules).map((rule) => [rule, "off"])),
   },
-  svelte.configs.recommended,
-  {
-    files: ["**/*.svelte", "**/*.svelte.ts"],
-    languageOptions: { parserOptions: { parser: tseslint.parser } },
-  },
-  prettier,
-  svelte.configs.prettier
+  prettier
 );
