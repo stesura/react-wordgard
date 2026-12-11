@@ -222,7 +222,8 @@ declare module "wordgard/editor" {
 
 export const DocTile = Wordgard.DocTile;
 
-let tileClasses: { EltTile: EltTileClass; TextTile: TextTileClass; WidgetTile: WidgetTileClass };
+let tileClasses:
+  { EltTile: EltTileClass; TextTile: TextTileClass; WidgetTile: WidgetTileClass } | undefined;
 
 // Wordgard doesn't expose its other tile classes, and its code checks
 // `instanceof TextTile`, so we take them from a tree it builds, once. Their
@@ -296,25 +297,29 @@ export type TagAttribute = {
 
 type Class<T> = new (...args: never[]) => T;
 
-let decorationInternals: {
-  WidgetDecoration: Class<WidgetDecoration>;
-  ShapeDecoration: Class<ShapeDecoration>;
-  AttributeDecoration: Class<AttributeDecoration>;
-  WrapperDecoration: Class<WrapperDecoration>;
-  WrapperRangeDecoration: Class<WrapperRangeDecoration>;
-  AttributeRangeDecoration: Class<AttributeRangeDecoration>;
-  tagShape: GardState.Facet<TagShape, Map<DocNode.Type, (tag: DocNode.Tag) => Decoration.Shape>>;
-  tagWidget: GardState.Facet<TagWidget, readonly TagWidget[]>;
-  tagWrapper: GardState.Facet<TagWrapper, readonly TagWrapper[]>;
-  tagAttribute: GardState.Facet<TagAttribute, readonly TagAttribute[]>;
-  markShape: GardState.Facet<unknown, Map<Mark.Type, Mark.Type>>;
-};
+let decorationInternals:
+  | {
+      WidgetDecoration: Class<WidgetDecoration>;
+      ShapeDecoration: Class<ShapeDecoration>;
+      AttributeDecoration: Class<AttributeDecoration>;
+      WrapperDecoration: Class<WrapperDecoration>;
+      WrapperRangeDecoration: Class<WrapperRangeDecoration>;
+      AttributeRangeDecoration: Class<AttributeRangeDecoration>;
+      tagShape: GardState.Facet<
+        TagShape,
+        Map<DocNode.Type, (tag: DocNode.Tag) => Decoration.Shape>
+      >;
+      tagWidget: GardState.Facet<TagWidget, readonly TagWidget[]>;
+      tagWrapper: GardState.Facet<TagWrapper, readonly TagWrapper[]>;
+      tagAttribute: GardState.Facet<TagAttribute, readonly TagAttribute[]>;
+      markShape: GardState.Facet<unknown, Map<Mark.Type, Mark.Type>>;
+    }
+  | undefined;
 
 // The facet a provider (what `Facet.of` returns) is for.
 const facetOf = (extension: GardState.Extension) => {
   if (
     typeof extension == "object" &&
-    extension &&
     "facet" in extension &&
     extension.facet instanceof GardState.Facet
   )

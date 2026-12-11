@@ -135,6 +135,7 @@ export const editorOf = (wg: Wordgard): Editor => {
   const requestEffects = () => {
     if (requested) return;
     requested = true;
+    // eslint-disable-next-line no-restricted-syntax -- effects of a change without a flush wait for any flush it starts
     queueMicrotask(() => {
       requested = false;
       if (!editor.flushing && wg.state == state) runEffects();

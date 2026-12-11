@@ -40,7 +40,7 @@ export const WordgardEditor = defineComponent(
   (spec: Spec, { slots }) => {
     // The server's render provides its context; a component being hydrated has its vnode bound to
     // the server's DOM before its setup runs.
-    const server = inject(ssrContextKey, null) != null;
+    const server = inject<Record<string, unknown> | null>(ssrContextKey, null) != null;
     const hydrating = getCurrentInstance()?.vnode.el != null;
     const ready = shallowRef(!server && !hydrating);
     if (!ready.value)

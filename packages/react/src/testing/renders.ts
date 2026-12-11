@@ -8,7 +8,8 @@ import { DefaultNodeView } from "../components/nodes/DefaultNodeView.js";
 const PerformedWork = 1;
 
 const field = (value: unknown, name: string): object | null => {
-  const found = typeof value == "object" && value !== null ? Reflect.get(value, name) : null;
+  const found: unknown =
+    typeof value == "object" && value !== null ? Reflect.get(value, name) : null;
   return typeof found == "object" && found !== null ? found : null;
 };
 
@@ -44,7 +45,7 @@ export const renderedNodes = (dom: Element) => {
   for (const fiber of renderedFibers(dom)) {
     if (Reflect.get(fiber, "elementType") !== DefaultNodeView) continue;
     const cell = field(field(fiber, "memoizedProps"), "cell");
-    const node = Reflect.get(field(cell, "view") ?? {}, "node");
+    const node: unknown = Reflect.get(field(cell, "view") ?? {}, "node");
     if (node instanceof Plot || node instanceof Leaf) nodes.push(node);
   }
   return nodes;

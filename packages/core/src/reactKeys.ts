@@ -155,12 +155,10 @@ export const childViewKeys = (views: readonly ChildView[]) => {
     if (key !== undefined) taken.add(key);
   }
   let previous = "";
-  let widgets = false;
   // Widgets first get the key before them, and their own key below.
   const keyed = views.map((view) => {
     if (view.type == "widget") {
       if (view.key !== undefined) return { view, key: view.key };
-      widgets = true;
       return { view, key: previous };
     }
     let key = fixed(view);
@@ -174,7 +172,7 @@ export const childViewKeys = (views: readonly ChildView[]) => {
     previous = key;
     return { view, key };
   });
-  if (!widgets) return keyed;
+  if (!views.some((view) => view.type == "widget" && view.key === undefined)) return keyed;
   let next = "";
   const used = new Set<string>();
   for (let i = keyed.length - 1; i >= 0; i--) {

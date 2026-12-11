@@ -654,7 +654,7 @@ describe("composables", () => {
     const Whole = defineComponent(() => {
       const state = useEditorState();
       const wg = useWordgard();
-      onUpdated(() => typed.push(wg.contentDOM.textContent ?? ""));
+      onUpdated(() => typed.push(wg.contentDOM.textContent));
       return () => {
         states.push(state.value);
         return null;

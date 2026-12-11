@@ -105,6 +105,7 @@ export const NodeWrapperView = (
   } catch (error) {
     // Not before a wrapper that threw in its setup has its boundary report
     // the error, a microtask later.
+    // eslint-disable-next-line no-restricted-syntax -- Svelte's boundary reports the error a microtask later
     queueMicrotask(destroy);
     throw error;
   }

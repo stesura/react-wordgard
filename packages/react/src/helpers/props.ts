@@ -178,7 +178,7 @@ export const htmlAttrsToReactProps = (
         break;
       }
       case "autofocus": {
-        props.autoFocus = attrValue != null;
+        props.autoFocus = true;
         break;
       }
       case "formaction": {
@@ -230,15 +230,15 @@ export const htmlAttrsToReactProps = (
         break;
       }
       case "multiple": {
-        props.multiple = attrValue != null;
+        props.multiple = true;
         break;
       }
       case "readonly": {
-        props.readOnly = attrValue != null;
+        props.readOnly = true;
         break;
       }
       case "required": {
-        props.required = attrValue != null;
+        props.required = true;
         break;
       }
       case "size": {
@@ -260,7 +260,7 @@ export const htmlAttrsToReactProps = (
         break;
       }
       case "disabled": {
-        props.disabled = attrValue != null;
+        props.disabled = true;
         break;
       }
       case "rows": {

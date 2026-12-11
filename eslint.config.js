@@ -7,6 +7,7 @@ import importX from "eslint-plugin-import-x";
 import noUnsanitized from "eslint-plugin-no-unsanitized";
 import reactHooks from "eslint-plugin-react-hooks";
 import regexp from "eslint-plugin-regexp";
+import sonarjs from "eslint-plugin-sonarjs";
 import svelte from "eslint-plugin-svelte";
 import unicorn from "eslint-plugin-unicorn";
 import globals from "globals";
@@ -15,6 +16,23 @@ import tseslint from "typescript-eslint";
 const { rules: reactHooksRules } = reactHooks.configs.flat.recommended;
 
 const sources = ["**/*.ts", "**/*.tsx", "**/*.svelte"];
+const shipped = ["packages/*/src/**/*.{ts,tsx,svelte}", "demo/**/*.{ts,tsx,svelte}"];
+
+// The flush orders the views' work: a deferral hides an ordering bug.
+const deferral = {
+  selector:
+    "CallExpression:matches([callee.name=/^(setTimeout|requestAnimationFrame|queueMicrotask)$/], [callee.property.name=/^(setTimeout|requestAnimationFrame|queueMicrotask)$/])",
+  message:
+    "A deferral hides an ordering bug: hook the flush or the editor's update cycle instead. Disable with the reason when one is right.",
+};
+
+const noUseEffect = {
+  selector:
+    "CallExpression:matches([callee.name='useEffect'], [callee.object.name='React'][callee.property.name='useEffect'])",
+  message:
+    "No `useEffect` for derived state (compute it in render) or an event's work (do it in the handler). Where an effect is right, disable with the reason.",
+};
+
 const tests = ["**/__tests__/**", "**/*.test.{ts,tsx}", "test/**", "bench/**"];
 
 /** The type-aware rules, which only `check:lint:types` runs (eslint.types.config.js). */
@@ -137,6 +155,23 @@ export default tseslint.config(
       "import-x/no-self-import": "error",
       "import-x/no-useless-path-segments": "error",
     },
+  },
+  {
+    // The views and demos: an over-long function or too many arguments is a finding.
+    files: shipped,
+    ignores: tests,
+    plugins: { sonarjs },
+    rules: {
+      "max-params": ["error", 4],
+      "max-depth": ["error", 4],
+      "sonarjs/cognitive-complexity": ["error", 25],
+      "no-restricted-syntax": ["error", deferral],
+    },
+  },
+  {
+    files: ["packages/react/src/**/*.{ts,tsx}", "demo/*.{ts,tsx}", "demo/decorations/**"],
+    ignores: tests,
+    rules: { "no-restricted-syntax": ["error", deferral, noUseEffect] },
   },
   {
     // import-x reads what a file imports with the file's own parser, and Svelte's can't read a

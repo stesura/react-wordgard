@@ -169,6 +169,7 @@ export const createHolder = (target: Element, words: Words, drain: () => void): 
       // unmounted by then. With elements, its effects would run meanwhile.
       if (roots.length != 1 || !root) {
         if (root) destroy();
+        // eslint-disable-next-line no-restricted-syntax -- Svelte's boundary reports the error a microtask later
         else queueMicrotask(destroy);
         throw rootError(what);
       }

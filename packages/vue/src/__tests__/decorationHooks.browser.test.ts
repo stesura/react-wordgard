@@ -127,7 +127,7 @@ const Mention = Leaf.Type.define<string>("Mention", {
     element: "span",
     attributes: { class: "mention" },
     selector: "span.mention",
-    readElement: (elt) => elt.textContent ?? "",
+    readElement: (elt) => elt.textContent,
   },
 });
 

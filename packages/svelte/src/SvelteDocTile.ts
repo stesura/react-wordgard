@@ -101,6 +101,7 @@ const svelteRenderer = (
       context.settle.push(run);
       if (scheduled) return;
       scheduled = true;
+      // eslint-disable-next-line no-restricted-syntax -- outside the commit: Svelte's flush crashes inside an effect
       queueMicrotask(() => {
         scheduled = false;
         later();

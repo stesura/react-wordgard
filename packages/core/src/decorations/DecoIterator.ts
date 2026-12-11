@@ -175,7 +175,9 @@ class SpanIterator {
         (endPos > pointPos || pointSide < 0)
       ) {
         this.point = points.value;
-        this.pointSource = points.set;
+        // Wordgard types the cursor's set `any`.
+        const source: unknown = points.set;
+        this.pointSource = source instanceof PointSet ? source : null;
         this.from = this.to = points.from;
         points.next();
         break;

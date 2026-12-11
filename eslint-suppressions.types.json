@@ -1,23 +1,10 @@
 {
-  "packages/core/src/decorations/DecoIterator.ts": {
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    }
-  },
-  "packages/core/src/reactKeys.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
   "packages/core/src/tile.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
   "packages/core/src/wordgardInternals.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
-    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 14
     },
@@ -28,46 +15,8 @@
       "count": 2
     }
   },
-  "packages/react/src/__tests__/WordgardEditor.browser.test.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "packages/react/src/__tests__/decorationHooks.browser.test.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "packages/react/src/__tests__/stesuraTable.browser.test.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
   "packages/react/src/__tests__/tile.browser.test.ts": {
     "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    }
-  },
-  "packages/react/src/helpers/props.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 5
-    }
-  },
-  "packages/react/src/testing/renders.ts": {
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    }
-  },
-  "packages/svelte/src/__tests__/decorationHooks.browser.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "packages/svelte/src/__tests__/stesuraTable.browser.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
@@ -92,15 +41,7 @@
     }
   },
   "packages/vue/src/__tests__/WordgardEditor.browser.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    }
-  },
-  "packages/vue/src/__tests__/decorationHooks.browser.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
@@ -113,9 +54,6 @@
     }
   },
   "packages/vue/src/__tests__/stesuraTable.browser.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 2
     },
@@ -143,11 +81,6 @@
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 5
-    }
-  },
-  "packages/vue/src/components/WordgardEditor.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
     }
   }
 }

@@ -253,7 +253,6 @@ describe("A Stesura-shaped table, in Vue", () => {
     const [, , third] = cellPositions(wg);
     if (third == null) throw new Error("No cell");
     const row = wg.state.doc.resolve(third).parent;
-    if (!row) throw new Error("No row");
     wg.dispatch({
       changes: { from: row.end, insert: [BlockCell.create([Paragraph.create()])] },
     });

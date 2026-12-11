@@ -400,7 +400,7 @@ describe("hooks", () => {
       useLayoutEffect(() => {
         states.push(state);
         // In the same commit as the document.
-        typed.push(wg.contentDOM.textContent ?? "");
+        typed.push(wg.contentDOM.textContent);
       });
       return null;
     };
