@@ -34,17 +34,18 @@ export const VueMarkView = defineComponent(
     });
     const views = shallowRef<readonly ChildView[] | null>(props.views);
     // A mark is no node: never selected.
-    provideDecoration({ handlers, selected: computed(() => false) }, () => props.elt.tagName, {
-      content: { views, ref: contentDOMRef },
-    });
+    provideDecoration(
+      { handlers, selected: computed(() => false) },
+      { tagName: () => props.elt.tagName, attrs: () => attrsToRecord(shapeAttributes(props.elt)) },
+      { content: { views, ref: contentDOMRef } }
+    );
     const root = mergeRefs(ref, decorationRoot(handlers));
     const markProps = computed(() => ({ mark: props.mark, getPos: handlers.getPos }));
     const attach = rootRef(instance, root);
     return () => {
       const { elt } = props;
       views.value = props.views;
-      const attrs = attrsToRecord(shapeAttributes(elt));
-      const vnode = h(markComponent(elt), { ...attrs, markProps: markProps.value });
+      const vnode = h(markComponent(elt), { markProps: markProps.value });
       return attach(vnode, elt.tagName);
     };
   },

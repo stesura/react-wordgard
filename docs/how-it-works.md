@@ -380,8 +380,10 @@ state after the flush (`onPublish`), and render in Vue's next tick: same paint, 
 editor's update.
 
 **Decorations.** The factories register the same `Elt`s, widget types and mark shapes as React's,
-with a Vue component. Wordgard's attributes fall through to the component's root (classes joined,
-styles merged, Wordgard's winning for the rest), so `DecorationRoot` only spares the tag. A wrapper
+with a Vue component. Wordgard's attributes reach the root through the decoration's root context,
+not by falling through, which would let them win over the component's: `DecorationRoot` (or a
+`NodeContent` at the root) draws them under the component's own, as React's props, and a root
+drawn by hand binds `useDecorationAttrs()`. A wrapper
 draws what it wraps as `WrappedNode`, a node wrapper too (its root, so its attributes fall through
 to the node's root element: no `NodeRootProps`). Refs are set from directive hooks inside the
 patch: Vue sets template refs in a post-flush job, too late for the build.

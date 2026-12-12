@@ -28,6 +28,7 @@ export {
   type WrapperOptions,
   createWrapper,
 } from "./decorations/VueWrapperType.js";
+export { useDecorationAttrs } from "./hooks/useDecorationAttrs.js";
 export { useEditorEffect } from "./hooks/useEditorEffect.js";
 export { useEditorEventListener } from "./hooks/useEditorEventListener.js";
 export { useEditorField, useEditorFieldEntry } from "./hooks/useEditorField.js";

@@ -84,8 +84,8 @@ const config = [
 ```
 
 ```vue
-<!-- ImageView.vue: the node type's element, an <img>. Its attributes (`src`, `alt`, the selected
-     node's class) fall through to the root. -->
+<!-- ImageView.vue: the node type's element, an <img>. DecorationRoot draws it with the node's
+     attributes (`src`, `alt`, the selected node's class) and the component's own. -->
 <script setup lang="ts">
 import { ref } from "vue";
 import { DecorationRoot, type ShapeComponentProps } from "@stesura/vue-wordgard";
@@ -320,10 +320,13 @@ effects), `useIsNodeSelected()` (a `ref`), `useSelectNode(select, deselect?)`,
   `element` (`span`), or any element. Wordgard applies decorations to that element before Vue
   draws, so the component can't choose it. No `v-if`, `v-for` or `:key` on the root: replacing it
   breaks the editor.
-- **`<DecorationRoot>`** draws that root. Or draw the element yourself: Wordgard's attributes
-  (the node type's, the selection's `wg-selected-node`, tag and mark attributes) fall through to
-  any single root, classes joined and styles merged with yours, Wordgard's winning for the rest.
-  `inheritAttrs: false` drops them.
+- **`<DecorationRoot>`** draws that root, with Wordgard's attributes (the node type's, the
+  selection's `wg-selected-node`, tag and mark attributes) and yours, which win, as react-wordgard's
+  props: classes joined, styles merged, your keys winning (`:hidden="undefined"` drops one of
+  Wordgard's). A `<NodeContent>` at the root does the same. Or draw the element yourself:
+  `const attrs = useDecorationAttrs()` in setup, bound before your own
+  (`<figure v-bind="attrs" class="picture">`). Wordgard's attributes don't fall through to a
+  component's root: a root drawn by hand without them gets none.
 - **The content is `<NodeContent as="div" />`**, never a `<slot />`: a slot would put empty text
   nodes beside the text, where Wordgard reads positions. `<DecorationRoot content />` makes the root
   the content element; use it rather than switching between the two, which remounts the root.
@@ -384,7 +387,7 @@ Everything is exported from `@stesura/vue-wordgard`.
   `useEditorState`, `useEditorField`, `useEditorFieldEntry`, `useEditorEffect`,
   `useEditorLayoutEffect`, `useEditorEventListener`.
 - Decoration composables, in a decoration's component: `useNodePos`, `useIsNodeSelected`,
-  `useSelectNode`, `useStopEvent`, `useIgnoreMutation`.
+  `useSelectNode`, `useStopEvent`, `useIgnoreMutation`, `useDecorationAttrs`.
 - Helpers: `useMergedDOMRefs(...refs)` (one function `:ref` setting several, each given the
   element, a component's root element on a component), `staticCopy(dom)` (a copy of what an editor
   drew, without its ids and editor attributes), `isTrailingBreak(dom)` (the `<br>` ending a
@@ -405,7 +408,7 @@ The composables' and components' signatures and details are in their typings
 | ---------------------------------------------------- | --------------------------------------------------------- |
 | `{children}` in `contentDOMRef`'s element            | `<NodeContent as="…" />`, or `<DecorationRoot content />` |
 | A wrapper's `{children}`                             | `<WrappedNode />`                                         |
-| `{...props}` and `ref` on a root drawn by hand       | nothing: attributes fall through, the root is found       |
+| `{...props}` and `ref` on a root drawn by hand       | `v-bind="attrs"` (`useDecorationAttrs()`), root found     |
 | `useEditorStateSelector(selector)`                   | `computed(() => selector(useEditorState().value))`        |
 | `useEditorEventCallback(callback)`                   | a plain function using `useWordgard()`                    |
 | `useEditorEffect(effect, deps)`                      | `useEditorEffect(effect, source)`                         |

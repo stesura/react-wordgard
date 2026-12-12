@@ -5,9 +5,11 @@ import type { Node } from "wordgard/doc";
 
 import {
   type DecoElt,
+  attrsToRecord,
   createDecorationHandlers,
   decorationRoot,
   nodePos,
+  shapeAttributes,
 } from "@stesura/wordgard-view";
 import type { ContentContextValue, WrappedContextValue } from "../contexts/ContentContext.js";
 import { provideDecoration } from "../contexts/provideDecoration.js";
@@ -31,7 +33,7 @@ export const setupNodeDecoration = (
   const handlers = createDecorationHandlers(nodePos(handle, vueWords.name));
   provideDecoration(
     { handlers, selected: computed(() => props.selected) },
-    () => props.elt.tagName,
+    { tagName: () => props.elt.tagName, attrs: () => attrsToRecord(shapeAttributes(props.elt)) },
     given
   );
   const root = mergeRefs(
@@ -40,7 +42,7 @@ export const setupNodeDecoration = (
     forwardTo(() => props.outerRef)
   );
   // The same object while the node is: the component renders again only
-  // when its node or attributes changed.
+  // when its node changed (DecorationRoot alone, when its attributes did).
   const nodeProps = computed(() => ({ node: props.node, getPos: handlers.getPos }));
   return { nodeProps, attach: rootRef(instance, root) };
 };

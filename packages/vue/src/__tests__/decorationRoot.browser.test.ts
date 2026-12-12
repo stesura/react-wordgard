@@ -1,6 +1,6 @@
 // Adapted from react-wordgard's decorationRoot.browser.test.tsx for Vue. Wordgard's attributes
-// reach the root by falling through, merged by Vue's rules: classes joined, styles merged and,
-// for the rest, Wordgard's winning.
+// reach the root from DecorationRoot, the component's own over them, as react-wordgard's props:
+// classes joined, styles merged, the component's keys winning.
 import { createApp, defineComponent, h, nextTick, ref } from "vue";
 import { Decoration, type Wordgard } from "wordgard/editor";
 import { basicSchema, blockquote, horizontalRule, image } from "wordgard/schema";
@@ -137,22 +137,22 @@ describe("DecorationRoot", () => {
     warn.mockRestore();
   });
 
-  it("merges the component's attributes with Wordgard's, as Vue merges fallthrough ones", () => {
+  it("merges the component's attributes with Wordgard's, the component's winning", () => {
     const wg = create({
       doc: "<blockquote><p>a</p></blockquote>",
       config: quoteConfig([
         Decoration.Tag.attribute(Blockquote, "class", "deco"),
-        Decoration.Tag.attribute(Blockquote, "style", "margin-left: 2px; --gap: 1px"),
+        Decoration.Tag.attribute(Blockquote, "style", "margin-left: 2px; --gap: 1px; color: blue"),
         Decoration.Tag.attribute(Blockquote, "data-kind", "theirs"),
         Decoration.Tag.attribute(Blockquote, "title", "Quote"),
       ]),
     });
     const quote = wg.contentDOM.querySelector<HTMLElement>("blockquote");
-    expect(quote?.className).toBe("quote deco");
+    expect(quote?.className).toBe("deco quote");
     expect(quote?.style.color).toBe("red");
     expect(quote?.style.marginLeft).toBe("2px");
     expect(quote?.style.getPropertyValue("--gap")).toBe("1px");
-    expect(quote?.dataset["kind"]).toBe("theirs");
+    expect(quote?.dataset["kind"]).toBe("mine");
     expect(quote?.title).toBe("Quote");
   });
 
@@ -184,6 +184,64 @@ describe("DecorationRoot", () => {
     expect(quote?.style.color).toBe("");
     expect(quote?.style.marginLeft).toBe("2px");
     expect(wg.contentDOM.querySelector("blockquote")).toBe(quote);
+  });
+
+  it("puts Wordgard's attributes on a NodeContent drawn as the root, its own winning", () => {
+    const Bare = defineComponent({
+      props: ["nodeProps"],
+      components: { NodeContent },
+      template: `<NodeContent class="quote" :style="{ color: 'red' }" data-kind="mine" />`,
+    });
+    const wg = create({
+      doc: "<blockquote><p>a</p></blockquote>",
+      config: [
+        basicSchema(),
+        blockquote(),
+        Decoration.Tag.shape(Blockquote, createShape(Bare)),
+        Decoration.Tag.attribute(Blockquote, "class", "deco"),
+        Decoration.Tag.attribute(Blockquote, "style", "margin-left: 2px; color: blue"),
+        Decoration.Tag.attribute(Blockquote, "data-kind", "theirs"),
+      ],
+    });
+    const quote = wg.contentDOM.querySelector<HTMLElement>("blockquote");
+    expect(quote?.className).toBe("deco quote");
+    expect(quote?.style.color).toBe("red");
+    expect(quote?.style.marginLeft).toBe("2px");
+    expect(quote?.dataset["kind"]).toBe("mine");
+    expect(quote?.innerHTML).toBe("<p>a</p>");
+    // Selected, the root takes the class; deselected, drops it.
+    const node = wg.state.doc.nodeAt(0);
+    if (!node) throw new Error("No quote");
+    wg.dispatch({ selection: GardSelection.node(0, node) });
+    wg.flush();
+    expect(quote?.classList.contains("wg-selected-node")).toBe(true);
+    expect(quote?.classList.contains("quote")).toBe(true);
+    wg.dispatch({ selection: { anchor: 2 } });
+    wg.flush();
+    expect(quote?.className).toBe("deco quote");
+    expect(wg.contentDOM.querySelector("blockquote")).toBe(quote);
+  });
+
+  // As react-wordgard's root drawn by hand without its props: Wordgard's attributes are lost, never
+  // put on the content element.
+  it("gives a root drawn by hand without useDecorationAttrs none of Wordgard's attributes", () => {
+    const ByHand = defineComponent({
+      props: ["nodeProps"],
+      components: { NodeContent },
+      template: `<blockquote class="mine"><NodeContent as="div" class="body" /></blockquote>`,
+    });
+    const wg = create({
+      doc: "<blockquote><p>a</p></blockquote>",
+      config: [
+        basicSchema(),
+        blockquote(),
+        Decoration.Tag.shape(Blockquote, createShape(ByHand)),
+        Decoration.Tag.attribute(Blockquote, "data-kind", "theirs"),
+      ],
+    });
+    expect(wg.contentDOM.querySelector("blockquote")?.outerHTML).toBe(
+      '<blockquote class="mine"><div class="body"><p>a</p></div></blockquote>'
+    );
   });
 
   it("follows a heading's level", () => {
@@ -464,7 +522,7 @@ describe("DecorationRoot in a widget", () => {
     wg.dispatch({ selection: GardSelection.node(2, found) });
     wg.flush();
     expect(badge()).toBe(before);
-    expect(before?.className).toBe("badge wg-selected-node");
+    expect(before?.className).toBe("wg-selected-node badge");
     expect(badgeMounts.count).toBe(1);
   });
 

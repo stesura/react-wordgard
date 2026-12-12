@@ -18,6 +18,7 @@ import { nodeWrapper } from "../decorations/VueNodeWrapper.js";
 import { createShape } from "../decorations/VueShapeType.js";
 import { createWidgetType } from "../decorations/VueWidgetType.js";
 import { useEditorEventListener } from "../hooks/useEditorEventListener.js";
+import { useDecorationAttrs } from "../hooks/useDecorationAttrs.js";
 import { useIgnoreMutation } from "../hooks/useIgnoreMutation.js";
 import { useIsNodeSelected } from "../hooks/useIsNodeSelected.js";
 import { useNodePos } from "../hooks/useNodePos.js";
@@ -95,8 +96,9 @@ const Picture = createWidgetType({
         () => seen.selections.push(`picture select ${mount}`),
         () => seen.selections.push(`picture deselect ${mount}`)
       );
+      return { attrs: useDecorationAttrs() };
     },
-    template: `<span data-frame=""><PictureView /></span>`,
+    template: `<span v-bind="attrs" data-frame=""><PictureView /></span>`,
   }),
 });
 

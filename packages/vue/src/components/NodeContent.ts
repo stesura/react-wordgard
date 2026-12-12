@@ -3,7 +3,15 @@
 // content element is this component (or a DecorationRoot with `content`), the content its own
 // children. The `before` and `after` slots are chrome beside a container's content (blocks, not
 // text), without anchors.
-import { type Slots, type VNode, defineComponent, h, inject } from "vue";
+import {
+  type ComponentInternalInstance,
+  type Slots,
+  type VNode,
+  defineComponent,
+  getCurrentInstance,
+  h,
+  inject,
+} from "vue";
 
 import { localTagName } from "@stesura/wordgard-view";
 import { type ContentContextValue, ContentKey } from "../contexts/ContentContext.js";
@@ -24,6 +32,18 @@ const useContent = (component: string) => {
   return content;
 };
 
+// Whether `instance` is the root the decoration's component draws: each component between them has
+// it, through their roots, as its own root. Read in setup, when each one's `subTree` is the root it
+// is mounting.
+const rootOf = (instance: ComponentInternalInstance, owner: ComponentInternalInstance | null) => {
+  let at = instance;
+  while (at.parent && at.parent != owner) {
+    if (at.parent.subTree != at.vnode) return false;
+    at = at.parent;
+  }
+  return at.parent == owner;
+};
+
 // The content element's children.
 export const contentChildren = (content: ContentContextValue, slots: Slots): VNode[] => [
   ...withoutAnchors(slots.before?.() ?? []),
@@ -39,9 +59,12 @@ export const NodeContent = defineComponent(
   (props: { as?: string }, { slots }) => {
     const content = useContent("NodeContent");
     const root = inject(DecorationRootKey, null);
+    // The root, it takes Wordgard's attributes; inside a root drawn by hand, none.
+    const instance = getCurrentInstance();
+    const isRoot = !!root && !!instance && rootOf(instance, root.owner);
     return () => {
       const tag = props.as ?? (root ? localTagName(root.tagName()) : "div");
-      const vnode = h(tag, null, contentChildren(content, slots));
+      const vnode = h(tag, isRoot ? root.attrs.value : null, contentChildren(content, slots));
       return withRef(vnode, content.ref);
     };
   },

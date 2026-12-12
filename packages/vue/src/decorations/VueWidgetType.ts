@@ -6,7 +6,7 @@ import type { Widget } from "wordgard/editor";
 
 import { widgetRegistry } from "@stesura/wordgard-view";
 
-/** A Vue widget's props, besides the attributes of a node it draws, which fall through. */
+/** A Vue widget's props. The attributes of a node it draws go to its `DecorationRoot`. */
 export type WidgetComponentProps<Param> = {
   value: Param;
 };
@@ -34,9 +34,9 @@ export const createWidgetTypeWithRender: <Param>(
 ) => Widget.Type<Param> = widgets.create;
 
 // The widget's component, with `attrs` for its root.
-export const drawWidget = (widget: Widget, attrs: Record<string, string>) => {
+export const drawWidget = (widget: Widget) => {
   const component = widgets.drawOf(widget);
-  return component ? h(component, { ...attrs, value: widget.value }) : null;
+  return component ? h(component, { value: widget.value }) : null;
 };
 
 // The root a Vue widget's DecorationRoot draws.

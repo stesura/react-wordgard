@@ -38,8 +38,23 @@ export const WidgetView = defineComponent(
       return tile.posBefore;
     });
     let drawn = props.widget;
-    provideDecoration({ handlers, selected: computed(() => !!props.selected) }, () =>
-      widgetElement(drawn)
+    // As react-wordgard's: a non-editable void root is drawn uneditable,
+    // which Wordgard 0.7.0's setUneditable would otherwise set after
+    // insertion.
+    const attrs = () => {
+      const record = attrsToRecord(props.attrs ?? []);
+      const { type } = props.widget;
+      if (
+        !type.editable &&
+        VOID.test(widgetElement(props.widget)) &&
+        !("contenteditable" in record)
+      )
+        record["contenteditable"] = "false";
+      return record;
+    };
+    provideDecoration(
+      { handlers, selected: computed(() => !!props.selected) },
+      { tagName: () => widgetElement(drawn), attrs }
     );
     const ref = mergeRefs(
       (dom) => {
@@ -55,13 +70,7 @@ export const WidgetView = defineComponent(
     const attach = rootRef(instance, ref);
     return () => {
       if (!drawn.eq(props.widget)) drawn = props.widget;
-      const attrs = attrsToRecord(props.attrs ?? []);
-      // As react-wordgard's: a non-editable void root is drawn uneditable,
-      // which Wordgard 0.7.0's setUneditable would otherwise set after
-      // insertion.
-      if (!drawn.type.editable && VOID.test(widgetElement(drawn)) && !("contenteditable" in attrs))
-        attrs["contenteditable"] = "false";
-      const vnode = drawWidget(drawn, attrs);
+      const vnode = drawWidget(drawn);
       if (!vnode) throw new Error("Not a Vue widget");
       return attach(vnode, widgetElement(drawn));
     };

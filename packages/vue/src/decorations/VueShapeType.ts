@@ -1,14 +1,16 @@
 // Adapted from react-wordgard's ReactShapeType.ts for Vue: a Vue shape is a real Wordgard `Elt`
 // (the core's decorations/shapeType.ts), registered as drawn by a component. Wordgard's attributes
-// fall through to the component's root, so there's no ref to forward; its content is a NodeContent.
+// reach the component's root through DecorationRoot, so there's no ref to forward; its content is a
+// NodeContent.
 import type { Component } from "vue";
 import type { Node as DocNode, Elt } from "wordgard/doc";
 
 import { type ComponentShape, componentRegistry, defineShape } from "@stesura/wordgard-view";
 
 /**
- * A Vue shape's props, besides Wordgard's attributes, which fall through to its root: the node,
- * and its position (to call in handlers and effects). Its content goes in a `NodeContent`.
+ * A Vue shape's props: the node, and its position (to call in handlers and effects). Wordgard's
+ * attributes go to its root through `DecorationRoot` (or `useDecorationAttrs`). Its content goes in
+ * a `NodeContent`.
  */
 export type ShapeComponentProps = {
   nodeProps: {

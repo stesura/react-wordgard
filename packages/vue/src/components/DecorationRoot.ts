@@ -1,9 +1,10 @@
 // Adapted from react-wordgard's DecorationRoot for Vue: the decoration's root element, of the tag
-// it says. Wordgard's attributes fall through to it, as to any root; its children are its slot's,
-// without the anchors a `v-if` or `v-for` would leave among the elements Wordgard reads. With
-// `content`, it is also the content element, holding the content as NodeContent does: a component
-// moving its content in and out of an inner element keeps its root this way, where switching
-// between DecorationRoot and NodeContent would have Vue mount another root.
+// it says, with Wordgard's attributes, the component's own falling through over them (as
+// react-wordgard's props win); its children are its slot's, without the anchors a `v-if` or `v-for`
+// would leave among the elements Wordgard reads. With `content`, it is also the content element,
+// holding the content as NodeContent does: a component moving its content in and out of an inner
+// element keeps its root this way, where switching between DecorationRoot and NodeContent would
+// have Vue mount another root.
 import { defineComponent, h, inject } from "vue";
 
 import { localTagName } from "@stesura/wordgard-view";
@@ -16,8 +17,9 @@ import { contentChildren } from "./NodeContent.js";
 
 /**
  * The root element of a Vue shape, wrapper, mark or widget: the tag the decoration says, with
- * Wordgard's attributes (which fall through to it) merged with its own. With `content`, it holds
- * the content of a shape or mark, as a `NodeContent`, with its `before` and `after` slots.
+ * Wordgard's attributes merged with its own, which win: classes joined, styles merged, its keys
+ * winning. With `content`, it holds the content of a shape or mark, as a `NodeContent`, with its
+ * `before` and `after` slots.
  */
 export const DecorationRoot = defineComponent(
   (props: { content?: boolean }, { slots }) => {
@@ -36,8 +38,12 @@ export const DecorationRoot = defineComponent(
         props.content && content
           ? contentChildren(content, slots)
           : withoutAnchors(slots.default?.() ?? []);
-      // Always one ref, so Vue matches it with the last render's.
-      return withRef(h(tag, null, children), props.content && content ? content.ref : noRef);
+      // Always one ref, so Vue matches it with the last render's. The component's attributes fall
+      // through onto this element after Wordgard's, so theirs win.
+      return withRef(
+        h(tag, root.attrs.value, children),
+        props.content && content ? content.ref : noRef
+      );
     };
   },
   { props: { content: Boolean } }

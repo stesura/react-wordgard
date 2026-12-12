@@ -35,6 +35,7 @@ import { WrappedNode } from "../components/WrappedNode.js";
 import { createShape } from "../decorations/VueShapeType.js";
 import { createWidgetType } from "../decorations/VueWidgetType.js";
 import { createWrapper } from "../decorations/VueWrapperType.js";
+import { useDecorationAttrs } from "../hooks/useDecorationAttrs.js";
 import { useEditorState } from "../hooks/useEditorState.js";
 import { useWordgard } from "../hooks/useWordgard.js";
 
@@ -66,6 +67,7 @@ const Callout = defineComponent({
   components: { NodeContent },
   setup(props) {
     const wg = useWordgard();
+    const attrs = useDecorationAttrs();
     const bar = ref(initial.bar);
     const label = ref(initial.label);
     const state = useEditorState();
@@ -78,10 +80,10 @@ const Callout = defineComponent({
       };
       controls.set(wg, [...(controls.get(wg) ?? []), control]);
     });
-    return { bar, label, blocks };
+    return { attrs, bar, label, blocks };
   },
   template: `
-    <div :data-label="label">
+    <div v-bind="attrs" :data-label="label">
       <div v-if="bar" class="bar">Bar <b>x</b></div>
       <span v-if="blocks > 2" class="count">{{ blocks }}</span>
       <NodeContent as="div" class="body" />
@@ -1209,9 +1211,9 @@ const ChipShape = createShape(
         const { node } = props.nodeProps;
         return node.isLeaf ? String(node.param) : "";
       });
-      return { open, name };
+      return { attrs: useDecorationAttrs(), open, name };
     },
-    template: `<span>@{{ name }}<b v-if="open" class="card">card</b></span>`,
+    template: `<span v-bind="attrs">@{{ name }}<b v-if="open" class="card">card</b></span>`,
   })
 );
 
@@ -1219,7 +1221,8 @@ const ChipShape = createShape(
 const FigureShape = createShape(
   defineComponent({
     props: ["nodeProps"],
-    template: `<figure><img :src="nodeProps.node.param" alt="" /></figure>`,
+    setup: () => ({ attrs: useDecorationAttrs() }),
+    template: `<figure v-bind="attrs"><img :src="nodeProps.node.param" alt="" /></figure>`,
   })
 );
 
@@ -1227,7 +1230,8 @@ const FigureShape = createShape(
 const QuoteAtom = createShape(
   defineComponent({
     props: ["nodeProps"],
-    template: `<div class="quote">“{{ nodeProps.node.textContent() }}”</div>`,
+    setup: () => ({ attrs: useDecorationAttrs() }),
+    template: `<div v-bind="attrs" class="quote">“{{ nodeProps.node.textContent() }}”</div>`,
   })
 );
 
@@ -1324,7 +1328,13 @@ describe("Vue shapes drawing atoms", () => {
   });
 
   it("draws an image from its type's attributes and its marks", () => {
-    const ImageShape = createShape(defineComponent({ props: ["nodeProps"], template: `<img />` }));
+    const ImageShape = createShape(
+      defineComponent({
+        props: ["nodeProps"],
+        setup: () => ({ attrs: useDecorationAttrs() }),
+        template: `<img v-bind="attrs" />`,
+      })
+    );
     const src = "data:image/svg+xml,";
     const wg = create({
       doc: `<p>a<img src="${src}" alt="A cat">b</p>`,

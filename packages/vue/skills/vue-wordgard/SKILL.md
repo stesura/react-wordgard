@@ -207,10 +207,13 @@ is the mark's.
   widget, the type's `element` (`span`) or any one element. Wordgard applies decorations to the
   shape before Vue draws (`target` selectors match its tag), so the tag can't come from the
   component. **No `v-if`, `v-for`, `:key` or several roots at the root**: the editor breaks.
-- **`<DecorationRoot>`** draws that root. Or draw the element by hand: Wordgard's attributes (the
-  node type's, `wg-selected-node`, tag, point and mark attributes, `contenteditable` on an atom)
-  fall through to any single root, classes joined, styles merged, Wordgard's winning for the rest;
-  `inheritAttrs: false` drops them. No ref to forward.
+- **`<DecorationRoot>`** draws that root, with Wordgard's attributes (the node type's,
+  `wg-selected-node`, tag, point and mark attributes, `contenteditable` on an atom) and the
+  component's own, which win (as react-wordgard's props): classes joined, styles merged, its keys
+  winning; `:alt="undefined"` drops one. A `<NodeContent>` at the root does the same. Or draw the
+  element by hand: `const attrs = useDecorationAttrs()` in setup, `v-bind="attrs"` on the root
+  before your own attributes. Wordgard's attributes don't fall through: a root drawn by hand
+  without them gets none. No ref to forward.
 - **The content is `<NodeContent as="div" />`**, the content element, holding the node's content.
   **Never `<slot />`**, never `{{ }}` of the content: a slot puts empty text nodes beside the text.
   `<DecorationRoot content />` makes the root the content element; a component moving its content
@@ -269,7 +272,8 @@ disconnect? })` returns a real `Widget.Type`: its widgets are `Type.of(value)`.
   `contenteditable="false"` only when it's a void element (`img`, `br`, `hr`, `input`, `wbr`): set
   it yourself where a style or a script reads it.
 - A widget drawing a node (`Decoration.Tag.shape(Type, (tag) => W.of(tag.param))`) gets the node's
-  attributes, which fall through to its root. A Vue shape is the usual way to draw a node.
+  attributes on its `DecorationRoot` (or `useDecorationAttrs()`). A Vue shape is the usual way to
+  draw a node.
 
 ### Should I use a shape, a wrapper or both?
 
@@ -346,6 +350,7 @@ remounts when the node is replaced whole, changes type or moves to another paren
 - `useNodePos()`: a function returning the position of what the decoration draws. Call it in
   handlers and `useEditorEffect`, not during setup or in `onMounted` (the tiles don't exist yet).
 - `useIsNodeSelected()` (a `ref`), `useSelectNode(select, deselect?)`: the node selection.
+- `useDecorationAttrs()` (a `computed`): Wordgard's attributes, for a root drawn by hand.
 - `useStopEvent((wg, event) => stop)`: asked for events in the decoration's chrome (its root and
   the elements around its content element) and in Vue widgets, never for those in its content. For
   an event it stops, Wordgard's handlers and keymaps are skipped and the browser's default goes
@@ -370,7 +375,7 @@ remounts when the node is replaced whole, changes type or moves to another paren
 | ---------------------------------------------------- | --------------------------------------------------------- |
 | `{children}` in `contentDOMRef`'s element            | `<NodeContent as="…" />`, or `<DecorationRoot content />` |
 | A wrapper's `{children}`                             | `<WrappedNode />`                                         |
-| `{...props}` and `ref` on a root drawn by hand       | nothing: attributes fall through                          |
+| `{...props}` and `ref` on a root drawn by hand       | `v-bind="attrs"`, `attrs` from `useDecorationAttrs()`     |
 | `useEditorStateSelector(selector)`                   | `computed` over `useEditorState()`                        |
 | `useEditorEventCallback(callback)`                   | a plain function using `useWordgard()`                    |
 | `useEditorEffect(effect, deps)`                      | `useEditorEffect(effect, source)`                         |

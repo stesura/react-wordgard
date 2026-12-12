@@ -1,3 +1,9 @@
+## Unreleased
+
+### Breaking changes
+
+Wordgard's attributes no longer fall through to a decoration component's root. `DecorationRoot`, or a `NodeContent` drawn as the root, draws them with the component's own attributes winning, as react-wordgard's props do: classes joined, styles merged with the component's keys winning, and the component's value for any other attribute (`undefined` drops one of Wordgard's). Before, Wordgard's won, so a component couldn't override a style property a mark or decoration also set. A root drawn by hand binds the new `useDecorationAttrs()` (without it, it gets none of Wordgard's attributes, as a react-wordgard root drawn by hand that doesn't spread its props); a component filtering `useAttrs()` under `inheritAttrs: false` sets the attributes it drops to `undefined` on its `DecorationRoot` instead.
+
 ## 0.4.9 (2026-12-11)
 
 ### Bug fixes

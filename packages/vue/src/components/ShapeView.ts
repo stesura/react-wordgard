@@ -1,17 +1,11 @@
 // Adapted from react-wordgard's ShapeView for Vue: draws a Vue shape's component, Wordgard's
-// attributes falling through to its root. Its content goes to NodeContent, which re-renders alone
-// when only the content changed. Its own commits are sorted out of Wordgard's DOM observer
-// (`sortRecords`).
+// attributes going to its root through the root context. Its content goes to NodeContent, which
+// re-renders alone when only the content changed. Its own commits are sorted out of Wordgard's DOM
+// observer (`sortRecords`).
 import { defineComponent, h, shallowRef } from "vue";
 import type { Node } from "wordgard/doc";
 
-import {
-  type ChildView,
-  type DecoElt,
-  attrsToRecord,
-  createShapeHandle,
-  shapeAttributes,
-} from "@stesura/wordgard-view";
+import { type ChildView, type DecoElt, createShapeHandle } from "@stesura/wordgard-view";
 import { shapeComponent } from "../decorations/VueShapeType.js";
 import type { DOMRef } from "../helpers/refs.js";
 import { setupNodeDecoration } from "./nodeDecoration.js";
@@ -39,8 +33,7 @@ export const ShapeView = defineComponent(
       const { elt } = props;
       handle.atom = !elt.hasContent;
       views.value = props.content;
-      const attrs = attrsToRecord(shapeAttributes(elt));
-      const vnode = h(shapeComponent(elt), { ...attrs, nodeProps: nodeProps.value });
+      const vnode = h(shapeComponent(elt), { nodeProps: nodeProps.value });
       return attach(vnode, elt.tagName);
     };
   },

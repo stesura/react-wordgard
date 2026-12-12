@@ -3,12 +3,7 @@
 import { type VNode, defineComponent, h, shallowRef } from "vue";
 import type { Node } from "wordgard/doc";
 
-import {
-  type DecoElt,
-  attrsToRecord,
-  createWrapperHandle,
-  shapeAttributes,
-} from "@stesura/wordgard-view";
+import { type DecoElt, createWrapperHandle } from "@stesura/wordgard-view";
 import { wrapperComponent } from "../decorations/VueWrapperType.js";
 import type { DOMRef } from "../helpers/refs.js";
 import { setupNodeDecoration } from "./nodeDecoration.js";
@@ -34,8 +29,7 @@ export const WrapperView = defineComponent(
     return () => {
       const { elt, wrapped } = props;
       draw.value = () => wrapped(wrappedRef);
-      const attrs = attrsToRecord(shapeAttributes(elt));
-      const vnode = h(wrapperComponent(elt), { ...attrs, nodeProps: nodeProps.value });
+      const vnode = h(wrapperComponent(elt), { nodeProps: nodeProps.value });
       return attach(vnode, elt.tagName);
     };
   },

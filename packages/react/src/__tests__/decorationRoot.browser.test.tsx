@@ -179,7 +179,7 @@ describe("DecorationRoot", () => {
       doc: "<blockquote><p>a</p></blockquote>",
       config: quoteConfig([
         Decoration.Tag.attribute(Blockquote, "class", "deco"),
-        Decoration.Tag.attribute(Blockquote, "style", "margin-left: 2px; --gap: 1px"),
+        Decoration.Tag.attribute(Blockquote, "style", "margin-left: 2px; --gap: 1px; color: blue"),
         Decoration.Tag.attribute(Blockquote, "data-kind", "theirs"),
         Decoration.Tag.attribute(Blockquote, "title", "Quote"),
       ]),
