@@ -191,7 +191,7 @@ export const examples = (wg: Wordgard, pos: number, node: Node, target: number) 
 - **`node.is(Heading)` on a plot is `false`**, whatever the plot: `node.type == Heading`, or
   `node.tag.is(Heading)`.
 - **Don't compare nodes, tags or marks by their JSON.** `JSON.stringify(a.toJSON()) ==
-  JSON.stringify(b.toJSON())` is sensitive to key order, drops `undefined` keys and keys marks by
+JSON.stringify(b.toJSON())` is sensitive to key order, drops `undefined` keys and keys marks by
   name; `a.eq(b)`, `Mark.sameSet` and `mark.eq` don't. JSON stays for keys (a `Map`, a diff),
   export and storage.
 - **Use the walks Wordgard has** before counting positions by hand: `iterate` (return `false` to
