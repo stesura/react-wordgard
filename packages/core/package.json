@@ -46,6 +46,6 @@
     "postpublish": "node ../../scripts/pack-manifest.js restore"
   },
   "peerDependencies": {
-    "wordgard": "0.7.0"
+    "wordgard": "0.8.0"
   }
 }

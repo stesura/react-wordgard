@@ -621,7 +621,8 @@ describe("React shapes", () => {
   it("moves the widgets of content React remounts, drawn and connected once", async () => {
     const wg = create({ doc: tableDoc, config: [tableConfig, cellWidgets] });
     const cell = () => wg.contentDOM.querySelector("td")?.innerHTML;
-    const widgets = '<span class="native"></span><i class="react"></i>';
+    const widgets =
+      '<span class="native" contenteditable="false"></span><i class="react" contenteditable="false"></i>';
     expect(cell()).toBe(`${widgets}a`);
     expect(connected.native).toBe(1);
     row(wg)(true);
@@ -723,7 +724,7 @@ describe("React shapes", () => {
     const quote = () => wg.contentDOM.querySelector("blockquote")?.innerHTML;
     const lead = '<span class="lead" contenteditable="false">·</span>';
     const tail = '<span class="tail" contenteditable="false">!</span>';
-    const native = '<span class="native"></span>';
+    const native = '<span class="native" contenteditable="false"></span>';
     expect(quote()).toBe(`${lead}${native}<p>a</p><p>b</p>${tail}`);
     const toggle = leads.get(wg);
     if (!toggle) throw new Error("No quote drawn");
@@ -1401,7 +1402,9 @@ describe("Chrome beside a textblock's text", () => {
 
   it("draws a tag widget from the shape's context, the text beside it", () => {
     const wg = create({ doc: "<p>ab</p>", config: lineConfig });
-    expect(wg.contentDOM.innerHTML).toBe('<p><span class="line" aria-hidden="true">1</span>ab</p>');
+    expect(wg.contentDOM.innerHTML).toBe(
+      '<p><span class="line" aria-hidden="true" contenteditable="false">1</span>ab</p>'
+    );
     expect(drawn(wg)).toEqual(fresh(wg));
   });
 

@@ -38,15 +38,15 @@ export const WidgetView = defineComponent(
       return tile.posBefore;
     });
     let drawn = props.widget;
-    // As react-wordgard's: a non-editable void root is drawn uneditable,
-    // which Wordgard 0.7.0's setUneditable would otherwise set after
-    // insertion.
+    // As react-wordgard's: a non-editable root other than a void element is
+    // drawn uneditable, which Wordgard's setUneditable would otherwise set
+    // after insertion.
     const attrs = () => {
       const record = attrsToRecord(props.attrs ?? []);
       const { type } = props.widget;
       if (
         !type.editable &&
-        VOID.test(widgetElement(props.widget)) &&
+        !VOID.test(widgetElement(props.widget)) &&
         !("contenteditable" in record)
       )
         record["contenteditable"] = "false";

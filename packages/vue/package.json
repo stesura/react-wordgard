@@ -55,6 +55,6 @@
   },
   "peerDependencies": {
     "vue": "~3.5.45",
-    "wordgard": "0.7.0"
+    "wordgard": "0.8.0"
   }
 }

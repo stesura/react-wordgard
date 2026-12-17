@@ -69,7 +69,6 @@ export const pmSchema = new Schema({
 
 export const Indent = Mark.Type.define<number>("Indent", {
   target: Paragraph,
-  keepOnSplit: true,
   validate: "number",
   shape: {
     attribute: "style/margin-left",

@@ -38,7 +38,7 @@ the model with a server, changing a node without remounting it); all of that hol
 npm install @stesura/vue-wordgard wordgard vue
 ```
 
-- `wordgard` 0.7.0 exactly: vue-wordgard uses Wordgard's internals, which any release can change.
+- `wordgard` 0.8.0 exactly: vue-wordgard uses Wordgard's internals, which any release can change.
 - `vue` 3.5, from 3.5.45: vue-wordgard uses some of Vue's internals (`instance.update()`, a
   container's `_vnode`, `vnode.memo`), which a minor release can change.
 - Only one copy of `wordgard` in your app: `npm ls wordgard` should list one version. With two, the

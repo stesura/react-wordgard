@@ -1,7 +1,7 @@
 // Takes the role of Wordgard's DocTile (src/editor/tile.ts in its repo): the tiles are built over
 // the DOM a renderer (React's: ReactDocTile.ts) commits, as react-prosemirror's view descriptions
 // are over React's. Native widgets' DOM is placed here, following Wordgard's ContentUpdate
-// (`setUneditable` and `ensureBlockSeparators` are copied from it, as of 0.7.0). No framework here:
+// (`setUneditable` and `ensureBlockSeparators` are copied from it, as of 0.8.0). No framework here:
 // the renderer is the seam.
 import {
   type Attributes,
@@ -360,15 +360,16 @@ const placeWidget = (tile: Tile, cursor: ChildCursor, context: BuildContext, fre
   return synced(tile);
 };
 
-// Wordgard's setUneditable, which since 0.7.0 marks only void elements
-// uneditable, its test reading inverted. It wraps a text node in a <span>
-// its sync then takes the text back out of, so text is left as it is here.
+// Wordgard's setUneditable. It wraps a text node in a <span> it makes
+// uneditable and its sync then takes the text back out of, so text is left as
+// it is here, but uneditable.
 // Returns whether the DOM is uneditable.
 const setUneditable = (dom: Element | Text) => {
+  if (dom instanceof Text) return true;
   if (!(dom instanceof HTMLElement)) return false;
   const cur = dom.contentEditable;
   if (cur == "false") return true;
-  if (cur != "inherit" || !VOID.test(dom.nodeName)) return false;
+  if (cur != "inherit" || VOID.test(dom.nodeName)) return false;
   dom.contentEditable = "false";
   return true;
 };
@@ -377,8 +378,8 @@ const setUneditable = (dom: Element | Text) => {
 const uneditableFlag = (widget: Widget, dom: Element | Text) =>
   !widget.type.editable && setUneditable(dom) ? TileFlag.Uneditable : 0;
 
-// What React draws besides Wordgard's structure: uneditable, as 0.6.2's
-// setUneditable made a widget.
+// What React draws besides Wordgard's structure: uneditable, as setUneditable
+// makes a widget.
 const madeUneditable = new WeakSet<Element>();
 
 const makeUneditable = (dom: Element) => {
@@ -862,7 +863,9 @@ const shapeTile = (
     } else if (typeof child == "string") {
       const text = cursor.next();
       if (!(text instanceof Text)) throw new Error("Expected a text node in a shape");
-      tile.addChild(synced(new WidgetTile(Widget.text.of(child), null, pointFlags, text)));
+      const widget = Widget.text.of(child);
+      const flag = inner ? uneditableFlag(widget, text) : 0;
+      tile.addChild(synced(new WidgetTile(widget, null, pointFlags | flag, text)));
     } else if (child instanceof Elt) {
       const inside = { ...shapeContext, inEditable: inner, afterContent: after };
       tile.addChild(shapeTile(child, null, elementOf(cursor.next(), child.tagName), inside));

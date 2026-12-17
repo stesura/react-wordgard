@@ -469,8 +469,8 @@ describe("DecorationRoot in a widget", () => {
     const icons = [...wg.contentDOM.querySelectorAll(".icon")];
     expect(badges).toHaveLength(3);
     expect(icons).toHaveLength(3);
-    for (const badge of badges) expect(badge.getAttribute("contenteditable")).toBeNull();
-    for (const icon of icons) expect(icon.getAttribute("contenteditable")).toBe("false");
+    for (const badge of badges) expect(badge.getAttribute("contenteditable")).toBe("false");
+    for (const icon of icons) expect(icon.getAttribute("contenteditable")).toBeNull();
     expect(written).toEqual([]);
   });
 
@@ -488,7 +488,7 @@ describe("DecorationRoot in a widget", () => {
       ],
     });
     expect(wg.contentDOM.innerHTML).toBe(
-      '<p><span class="badge" data-mount="1">¶</span>a<i>!</i>b</p>'
+      '<p><span contenteditable="false" class="badge" data-mount="1">¶</span>a<i contenteditable="false">!</i>b</p>'
     );
     expect(error).not.toHaveBeenCalled();
     expect(vueWarnings(warn)).toEqual([]);
@@ -536,7 +536,7 @@ describe("DecorationRoot in a widget", () => {
       ],
     });
     const badge = () => wg.contentDOM.querySelector(".badge");
-    expect(badge()?.getAttribute("contenteditable")).toBeNull();
+    expect(badge()?.getAttribute("contenteditable")).toBe("false");
     const found = wg.state.doc.nodeAt(0);
     if (!found) throw new Error("No rule");
     wg.dispatch({ selection: GardSelection.node(0, found) });

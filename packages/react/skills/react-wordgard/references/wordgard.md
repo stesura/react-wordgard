@@ -4,7 +4,7 @@ Read this when you're new to Wordgard or porting ProseMirror code (react-prosemi
 included). It covers the model and the traps; for exact signatures, read the typings in
 `node_modules/wordgard/dist/*.d.ts`, whose doc comments are Wordgard's reference manual. Wordgard's
 own guides: https://wordgard.net/docs/guide/ and, for ProseMirror users,
-https://wordgard.net/docs/prosemirror/. Written for Wordgard 0.6.
+https://wordgard.net/docs/prosemirror/. Written for Wordgard 0.8.
 
 ## Modules
 
@@ -90,11 +90,26 @@ export const schemaPart = GardState.schemaElement.of([Callout, CalloutKind, Ment
 - `shape` is both `toDOM` and `parseDOM`: an element (with `selector` and `readElement` for
   parsing) or, for a mark, an attribute merged onto its node's element. A `structure` shape draws
   inner elements; `0` marks where the content goes.
+- A mark on a plot's tag stays on both halves when the plot splits (`keepOnSplit`, true by
+  default): set it to `false` for data that belongs to one node only (an id).
 
 ## Changes
 
 ProseMirror's steps are gone. A transaction is a spec, every position in it counts in the
-document before it, and its changes are one `ChangeSet`, which also maps positions.
+document before it, and its changes are one `ChangeSet`, which also maps positions. A change is
+one of two kinds:
+
+- **Precise**: `{ from, to?, insert? }` (a replacement; no `insert` deletes) or
+  `{ from, to?, add | remove: mark }`. Patched in exactly as given; the caller vouches that the
+  result is a valid document, and an invalid one throws when the transaction is applied. An array
+  groups precise changes into one change set.
+- **Fitted**: `{ from, to?, fit: tokens | slice }`, ProseMirror's `replaceRange`: Wordgard makes
+  the content fit (a paragraph inserted in a paragraph splits it), leaving the content around it
+  alone. It stands on its own, not in an array.
+
+`{ merge: [spec, …] }` combines specs of any kind (fitted changes, arrays, change sets), each
+in the original document's positions, by transforming them against each other.
+`{ correct: changes }` applies precise changes, then corrects the result as a whole.
 
 ```ts
 import type { Node } from "wordgard/doc";
@@ -102,7 +117,7 @@ import type { Wordgard } from "wordgard/editor";
 import { Heading, Strong } from "wordgard/types";
 
 export const examples = (wg: Wordgard, pos: number, node: Node, target: number) => {
-  // Insert, mark a range, delete: all in the original document's positions.
+  // Precise: insert, mark a range, delete, all in the original document's positions.
   wg.dispatch({
     changes: [
       { from: 1, insert: [node] },
@@ -120,12 +135,28 @@ export const examples = (wg: Wordgard, pos: number, node: Node, target: number) 
       { from: target, insert: [node] },
     ],
   });
+  // Fitted: Wordgard makes the node fit where the selection is.
+  const { from, to } = wg.state.selection;
+  wg.dispatch({ changes: { from, to, fit: [node] } });
+  // A fitted change with another change: merge them.
+  wg.dispatch({
+    changes: {
+      merge: [
+        { from, to, fit: [node] },
+        { from: 8, to: 10, add: Strong },
+      ],
+    },
+  });
+  // Replace the selection, all its ranges: a merge of fitted changes.
+  wg.dispatch({ changes: wg.state.selection.replaceWith(node) });
 };
 ```
 
 | ProseMirror                                | Wordgard                                                                                                                     |
 | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| `tr.insert`, `tr.replaceWith`, `tr.delete` | `changes: { from, to?, insert? }`; `insert` is an array of tokens                                                            |
+| `tr.insert`, `tr.replaceWith`, `tr.delete` | `changes: { from, to?, insert? }`; `insert` is an array of tokens, patched in as given                                       |
+| `tr.replaceRange`, `tr.replaceRangeWith`   | `changes: { from, to?, fit }`; `fit` is a `Slice` or an array of tokens                                                      |
+| `tr.replaceSelectionWith`                  | `changes: state.selection.replaceWith(content)`                                                                              |
 | `tr.addMark`, `tr.removeMark`              | `{ from, to, add: Mark }`, `{ from, to, remove: Mark }`                                                                      |
 | `tr.setNodeMarkup`, `tr.setNodeAttribute`  | a retag (`{ from: pos, to: pos + 1, insert: [Type.of(param)] }`) or a mark on the tag (`{ from: pos, add: Type.of(value) }`) |
 | `tr.mapping.map(pos)`                      | `tr.changes.mapPos(pos, assoc?)`                                                                                             |
@@ -140,8 +171,7 @@ export const examples = (wg: Wordgard, pos: number, node: Node, target: number) 
   facets (`GardState.Facet`), state fields, precedence (`GardState.prec.highest(…)`), and
   compartments (`GardState.Compartment.define()`, `.of(…)`, `.reconfigure(…)` in an effect) or
   `GardState.appendConfig` to change it later.
-- **Reading a facet:** `state.facet(SomeFacet.reader)`. 0.7.0's typings refuse
-  `state.facet(SomeFacet)` (it works at runtime).
+- **Reading a facet:** `state.facet(SomeFacet)`.
 - **Plugin state** is a field: `GardState.Field.define({ create, update: (value, tr) => …, provide })`.
 - **Plugin views** are `Wordgard.Plugin.define((wg) => ({ update(update) {}, docUpdate(wg) {} }))`.
 - **Props** are facets: `Wordgard.domEventHandler(type, (event, wg) => handled)`,
@@ -161,6 +191,9 @@ export const examples = (wg: Wordgard, pos: number, node: Node, target: number) 
   `empty`); `state.sel` the resolved ones (`sel.head.parent.node`).
 - Set it in a spec, `selection: { anchor, head? }`, or with `GardSelection.node(pos, node)` for a
   node selection.
+- A selection may have several ranges (`selection.ranges`): replace it with
+  `selection.replaceWith(content)`, which deletes the other ranges too.
+- `state.wordAt(pos, bias)` and `state.groupAt(pos)` return a `{ from, to }` range.
 
 ## The editor
 
@@ -185,6 +218,11 @@ export const examples = (wg: Wordgard, pos: number, node: Node, target: number) 
   parameter) from data that changes (marks with a `target`).
 - **Positions in one spec all count in the original document**: don't adjust the later ones for
   the earlier changes, as with ProseMirror's step-by-step mapping.
+- **`insert` doesn't fix up its content.** A block inserted inside a textblock, or a deletion
+  cutting through nodes, throws when applied. Where you can't vouch for the result (pasted or
+  generated content, a range from the user), use `fit`.
+- **An array holds precise changes only.** Fitted changes, change sets and nested arrays go in
+  `{ merge: [...] }`.
 - **Refer to types by object.** `node.type.name == "heading"` breaks when the name differs and
   can't tell two types with one name apart. Sets of types hold the types (`new Set([Strong, Em])`,
   `set.has(mark.type)`), not their names.
@@ -202,8 +240,5 @@ JSON.stringify(b.toJSON())` is sensitive to key order, drops `undefined` keys an
   dispatch from inside an update (a plugin's `update`, a field's `update`).
 - **Point and range sources run on every update**: computing a big set there costs every
   keystroke.
-- **Drag-and-drop inside the editor rebuilds what it moves from HTML** (Wordgard 0.6): moved nodes
-  are new objects, and whatever their HTML doesn't carry is lost.
-- **A non-`editable` widget's root gets `contenteditable="false"` only when it's a void
-  element** (0.7.0's `setUneditable`). The widget still can't be edited; set the attribute
-  yourself where a style or a script reads it.
+- **Drag-and-drop inside the editor rebuilds what it moves from HTML**: moved nodes are new
+  objects, and whatever their HTML doesn't carry is lost.
