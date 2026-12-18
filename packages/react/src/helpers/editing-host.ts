@@ -8,7 +8,8 @@
  */
 export const hideFromReactSelection = (dom: HTMLElement) => {
   const view = dom.ownerDocument.defaultView;
-  const native = view && Object.getOwnPropertyDescriptor(view.HTMLElement.prototype, "contentEditable");
+  const native =
+    view && Object.getOwnPropertyDescriptor(view.HTMLElement.prototype, "contentEditable");
   const get = native?.get;
   const set = native?.set;
   if (!get || !set) return;

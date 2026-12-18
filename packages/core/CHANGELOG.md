@@ -1,4 +1,4 @@
-## Unreleased
+## 0.6.1 (2026-12-18)
 
 - A wrapper or text run keeps its React and Vue key by where it starts, mapped through the changes: a decoration added or removed in a paragraph (a proofreading highlight splitting a styled run) no longer remounts every later sibling, only what it adds.
 
