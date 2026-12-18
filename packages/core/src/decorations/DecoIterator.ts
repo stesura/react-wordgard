@@ -1,5 +1,8 @@
 // Copied from Wordgard 0.7.0 (src/editor/decoration.ts in its repo: DecoIterator,
 // SpanIterator, getDecoSet and the shape helpers), which doesn't export them.
+// 0.8.0's fix for an atom plot sticking out of the walked range isn't ported:
+// this walk already goes past whole plots (`pastPlotAt`), and passes
+// Wordgard's test for it.
 // Changes, so React can lay out one plot at a time:
 // - `walker.enter` says whether to descend. When it doesn't, the walk goes
 //   past the plot as a whole, emitting its `after` widgets once past.

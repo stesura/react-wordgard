@@ -341,6 +341,14 @@ describe("DocTile", () => {
       ist(html(node), "<p><span>x</span>ab<span>y</span>c</p>")
     })
 
+    it("makes widgets uneditable", () => {
+      let w = Widget.create({render: () => span("x")})
+      let node = render(doc(p("abc")), Decoration.Point.source.of(state => {
+        return Decoration.Point.set([[Decoration.Point.widget(w), 1]])
+      }))
+      ist(node.dom.querySelector("span")?.getAttribute("contenteditable"), "false")
+    })
+
     it("can update widgets from a point set", () => {
       let f = GardState.Field.define({
         create: () => Decoration.Point.set([[Decoration.Point.widget(inlineWidget.of("x")), 1]]),
@@ -606,6 +614,17 @@ describe("DocTile", () => {
       let tile = render(doc(h2("ab"), p("cd")), Decoration.Tag.shape(Paragraph, Elt.mk("para")))
       tile = update(tile, {changes: {from: 2, to: 6, insert: [Plot.End, Paragraph]}})
       ist(html(tile), `<h2>a</h2><para></para>`)
+    })
+
+    it("ignores decorations inside atomic plots", () => {
+      let atom = Decoration.Tag.shape(Blockquote, Elt.mk("div", ["Atom"]))
+      let point = Decoration.Point.source.of(() => Decoration.Point.set([
+        [Decoration.Point.attributes({style: "color: red"}), 1]
+      ]))
+      let tile = render(doc(blockquote(p("a"))), [atom, point])
+      ist(html(tile), "<div>Atom</div>")
+      tile = update(tile, {changes: {from: 0, to: 2, insert: [Blockquote, Paragraph]}})
+      ist(html(tile), "<div>Atom</div>")
     })
 
     it("supports selectors for wrapper decorations", () => {

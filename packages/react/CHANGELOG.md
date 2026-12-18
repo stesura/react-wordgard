@@ -3,6 +3,16 @@
 - A decoration added or removed in a paragraph (a proofreading highlight splitting a styled run) no longer remounts the rest of the paragraph (`@stesura/wordgard-view`'s keys).
 - React no longer walks the whole editor on every commit while it has focus: the editing host hides its `contentEditable` from React's selection read.
 
+## 0.6.0 (2026-12-17)
+
+### Breaking changes
+
+The `wordgard` peer is now 0.8.0 exactly, whose change specs no longer combine nested arrays: an array holds precise changes only, and fitted changes or specs of different kinds go in `{ merge: [...] }`.
+
+### Bug fixes
+
+A non-editable React widget's root now gets `contenteditable="false"` unless it's a void element, as Wordgard 0.8.0 draws widgets (0.7.0 did the reverse).
+
 ## 0.5.0 (2026-12-12)
 
 No changes of its own: released with the other packages.

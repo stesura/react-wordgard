@@ -253,9 +253,7 @@ describe("A Stesura-shaped table", () => {
     const first = cells[0];
     const last = cells.at(-1);
     if (first == null || last == null) throw new Error("No cell");
-    const lastNode = wg.state.doc.nodeAt(last);
-    if (!lastNode) throw new Error("No cell");
-    const selection = CellSelection.between(wg.state.doc, first, last + lastNode.length);
+    const selection = CellSelection.create(wg.state.doc, first, last);
     if (!selection) throw new Error("No cell selection");
     wg.dispatch({ selection });
     wg.flush();

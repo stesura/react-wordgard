@@ -2,6 +2,16 @@
 
 - A wrapper or text run keeps its React and Vue key by where it starts, mapped through the changes: a decoration added or removed in a paragraph (a proofreading highlight splitting a styled run) no longer remounts every later sibling, only what it adds.
 
+## 0.6.0 (2026-12-17)
+
+### Breaking changes
+
+The `wordgard` peer is now 0.8.0 exactly, whose change specs no longer combine nested arrays: an array holds precise changes only, and fitted changes or specs of different kinds go in `{ merge: [...] }`.
+
+### Bug fixes
+
+A widget's tile, and text in a node's structure, are flagged uneditable as Wordgard 0.8.0 flags them, so block buffers go beside them as on plain Wordgard.
+
 ## 0.5.0 (2026-12-12)
 
 ### Breaking changes

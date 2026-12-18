@@ -362,7 +362,6 @@ describe("DecorationRoot in a widget", () => {
     badgeMounts.count = 0;
   });
 
-  // Wordgard 0.7.0 makes only a void root uneditable: its `setUneditable` test reads inverted.
   it("draws a non-editable widget's root as Wordgard does, never writing the attribute once it's in the page", () => {
     const wg = create({
       doc: "<p>ab</p>",
@@ -387,8 +386,8 @@ describe("DecorationRoot in a widget", () => {
     const icons = [...wg.contentDOM.querySelectorAll(".icon")];
     expect(badges).toHaveLength(3);
     expect(icons).toHaveLength(3);
-    for (const badge of badges) expect(badge.getAttribute("contenteditable")).toBeNull();
-    for (const icon of icons) expect(icon.getAttribute("contenteditable")).toBe("false");
+    for (const badge of badges) expect(badge.getAttribute("contenteditable")).toBe("false");
+    for (const icon of icons) expect(icon.getAttribute("contenteditable")).toBeNull();
     expect(written).toEqual([]);
   });
 
@@ -405,7 +404,7 @@ describe("DecorationRoot in a widget", () => {
       ],
     });
     expect(wg.contentDOM.innerHTML).toBe(
-      '<p><span data-mount="1" class="badge">¶</span>a<i>!</i>b</p>'
+      '<p><span contenteditable="false" data-mount="1" class="badge">¶</span>a<i contenteditable="false">!</i>b</p>'
     );
     expect(error).not.toHaveBeenCalled();
     // A fresh editor's badge is another mount.
@@ -453,7 +452,7 @@ describe("DecorationRoot in a widget", () => {
       ],
     });
     const badge = () => wg.contentDOM.querySelector(".badge");
-    expect(badge()?.getAttribute("contenteditable")).toBeNull();
+    expect(badge()?.getAttribute("contenteditable")).toBe("false");
     const found = wg.state.doc.nodeAt(0);
     if (!found) throw new Error("No rule");
     wg.dispatch({ selection: GardSelection.node(0, found) });

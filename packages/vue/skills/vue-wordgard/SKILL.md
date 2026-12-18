@@ -27,7 +27,7 @@ editor, each against its ProseMirror counterpart, with the traps.
 npm install @stesura/vue-wordgard wordgard vue
 ```
 
-- Peers: `wordgard` `0.7.0` exactly (vue-wordgard uses its internals), `vue` `~3.5.45` (and some of
+- Peers: `wordgard` `0.8.0` exactly (vue-wordgard uses its internals), `vue` `~3.5.45` (and some of
   Vue's). The app must have **one copy** of `wordgard`, or Wordgard's `instanceof` checks fail.
 - TypeScript: Wordgard's typings need `skipLibCheck: true`.
 - Keep Vue's Options API on (the default): the document's components commit inside Wordgard's
@@ -268,9 +268,7 @@ export const badges = Decoration.Tag.widget(Paragraph, "start", BadgeType.of("¶
 
 - `createWidgetType({ component, element?, eq?, editable?, inFlow?, propagateEvent?, connect?,
 disconnect? })` returns a real `Widget.Type`: its widgets are `Type.of(value)`.
-- Widgets can't be edited unless their spec sets `editable`. Wordgard 0.7.0 makes a widget's root
-  `contenteditable="false"` only when it's a void element (`img`, `br`, `hr`, `input`, `wbr`): set
-  it yourself where a style or a script reads it.
+- Widgets can't be edited unless their spec sets `editable`.
 - A widget drawing a node (`Decoration.Tag.shape(Type, (tag) => W.of(tag.param))`) gets the node's
   attributes on its `DecorationRoot` (or `useDecorationAttrs()`). A Vue shape is the usual way to
   draw a node.

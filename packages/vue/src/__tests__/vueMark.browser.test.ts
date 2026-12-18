@@ -204,7 +204,7 @@ describe("Vue marks", () => {
         )
       ),
     });
-    const native = '<span class="native"></span>';
+    const native = '<span class="native" contenteditable="false"></span>';
     expect(wg.contentDOM.querySelector("a .text")?.innerHTML).toBe(`b${native}c`);
     expect(connected.native).toBe(1);
     await control(wg).setBoxed(true);

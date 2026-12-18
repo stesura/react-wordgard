@@ -1,7 +1,7 @@
 // Typing at a gap cursor should insert a paragraph there. Beside an editable block, Chromium and
 // WebKit don't reliably, on plain Wordgard too (Wordgard issue #108, open entry 5): too unsteady
-// for `it.fails`, so asserted in Firefox only. Between uneditable ones, Wordgard 0.7.0's block
-// buffers keep the browsers editing.
+// for `it.fails`, so asserted in Firefox only. Between uneditable ones, Wordgard's block buffers
+// (since 0.7.0) keep the browsers editing.
 import { Wordgard } from "wordgard/editor";
 import { basicSchema, codeBlock, figure } from "wordgard/schema";
 import { server, userEvent } from "vitest/browser";

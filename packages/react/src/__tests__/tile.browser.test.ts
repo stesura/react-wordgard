@@ -120,14 +120,6 @@ const Highlight = Mark.define("Highlight", {
   target: DocNode.Group.Inline,
 });
 
-// Wordgard 0.7.0 disconnects the widgets in a node's shape kept through an
-// edit inside the node, and doesn't connect them again, a bug of its
-// `copyEltStructure`. React's build leaves them connected.
-const withoutStrayDisconnect = (log: readonly string[]) => {
-  const stray = log.indexOf("disconnect quote");
-  return log.filter((_, i) => i != stray);
-};
-
 // An attribute mark whose attribute sorts before `style`.
 const Tone = Mark.Type.define<string>("Tone", {
   validate: "string",
@@ -1222,7 +1214,9 @@ describe("ReactDocTile", () => {
       pointAt([Decoration.Point.widget(Label.of("w")), 2])
     );
     const dom = react.contentDOM;
-    expect(dom.innerHTML).toBe('<p><strong>a<span class="w">w</span>b</strong></p>');
+    expect(dom.innerHTML).toBe(
+      '<p><strong>a<span class="w" contenteditable="false">w</span>b</strong></p>'
+    );
     expect(wordgard.contentDOM.innerHTML).toBe(dom.innerHTML);
     expect(dom.querySelector(".w")?.wgTile?.parent?.dom).toBe(dom.querySelector("strong"));
   });
@@ -1378,7 +1372,7 @@ describe("ReactDocTile", () => {
         wg.dom.parentElement?.remove();
         return log;
       };
-      expect(run(ReactWordgard.create)).toEqual(withoutStrayDisconnect(run(Wordgard.create)));
+      expect(run(ReactWordgard.create)).toEqual(run(Wordgard.create));
     });
   });
 
@@ -1638,7 +1632,7 @@ describe("ReactDocTile", () => {
         wg.dom.parentElement?.remove();
         return log;
       };
-      expect(run(ReactWordgard.create)).toEqual(withoutStrayDisconnect(run(Wordgard.create)));
+      expect(run(ReactWordgard.create)).toEqual(run(Wordgard.create));
     });
 
     it("leaves a React widget's events to its propagateEvent", () => {
@@ -1726,7 +1720,7 @@ describe("ReactDocTile", () => {
       const wg = mount(Wordgard.create, "<p>a</p>", [
         Decoration.Tag.widget(Paragraph, "start", Public.of("x")),
       ]);
-      expect(wg.contentDOM.innerHTML).toBe("<p><span></span>a</p>");
+      expect(wg.contentDOM.innerHTML).toBe('<p><span contenteditable="false"></span>a</p>');
     });
   });
 
