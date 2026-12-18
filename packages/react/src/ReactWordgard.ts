@@ -3,6 +3,7 @@
 import type { Wordgard } from "wordgard/editor";
 
 import { ReactDocTile } from "./ReactDocTile.js";
+import { hideFromReactSelection } from "./helpers/editing-host.js";
 import { RenderedWordgard } from "@stesura/wordgard-view";
 
 export class ReactWordgard extends RenderedWordgard {
@@ -18,5 +19,6 @@ export class ReactWordgard extends RenderedWordgard {
 
   constructor(spec: Wordgard.Spec, hosted = false) {
     super(spec, ReactDocTile, hosted);
+    hideFromReactSelection(this.contentDOM);
   }
 }

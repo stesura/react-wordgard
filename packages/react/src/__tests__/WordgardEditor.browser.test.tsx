@@ -196,6 +196,32 @@ describe("WordgardEditor", () => {
     expect(anchor == null || anchor.isConnected).toBe(true);
   });
 
+  it("hides the editing host from React's selection read, not from editing", () => {
+    const { wg } = hosted();
+    expect(wg.contentDOM.getAttribute("contenteditable")).toBe("true");
+    expect(wg.contentDOM.isContentEditable).toBe(true);
+    expect(wg.contentDOM.contentEditable).toBe("inherit");
+    // Any root's commit walks the focused host when it reads "true": not with it hidden.
+    wg.focus();
+    expect(document.activeElement).toBe(wg.contentDOM);
+    let walked = 0;
+    const firstChild = Object.getOwnPropertyDescriptor(Node.prototype, "firstChild");
+    Object.defineProperty(wg.contentDOM, "firstChild", {
+      configurable: true,
+      get(): unknown {
+        walked++;
+        return firstChild?.get?.call(this);
+      },
+    });
+    const other = createRoot(container());
+    flushSync(() => other.render(<span>commit</span>));
+    Reflect.deleteProperty(wg.contentDOM, "firstChild");
+    expect(walked).toBe(0);
+    wg.contentDOM.contentEditable = "false";
+    expect(wg.contentDOM.getAttribute("contenteditable")).toBe("false");
+    expect(wg.contentDOM.contentEditable).toBe("false");
+  });
+
   it("keeps matching Wordgard through edits", () => {
     const { wg } = hosted();
     const reference = plain();

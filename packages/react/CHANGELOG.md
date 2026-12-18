@@ -1,3 +1,7 @@
+## Unreleased
+
+- React no longer walks the whole editor on every commit while it has focus: the editing host hides its `contentEditable` from React's selection read.
+
 ## 0.5.0 (2026-12-12)
 
 No changes of its own: released with the other packages.
