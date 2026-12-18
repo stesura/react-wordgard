@@ -20,7 +20,7 @@ import {
 } from "prosemirror-model";
 import { EditorState, TextSelection, type Transaction } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
-import React, { createElement } from "react";
+import React, { type ReactNode, createContext, createElement } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { type App, createApp, defineComponent, h } from "vue";
 import { Command, enter } from "wordgard/command";
@@ -40,6 +40,7 @@ import {
   WordgardEditor as VueWordgardEditor,
   useEditorEffect as useVueWordgardEffect,
 } from "@stesura/vue-wordgard";
+import { ReactWordgard } from "../packages/react/src/ReactWordgard.js";
 import { replacement, searchTerm } from "./documents.js";
 import { pmPlugins, wgPlugins } from "./plugins.js";
 import { FontSize, Indent, pmSchema, wgSchema } from "./schemas.js";
@@ -233,26 +234,56 @@ const wordgard: Mount = async (html, parent, plugins) => {
   return wgEditor(wg, loaded, at, () => wg.dom.remove());
 };
 
-// Mounted as an app does, as react-prosemirror is below.
-const reactWordgard: Mount = (html, parent, plugins) => {
+// How deep an app nests the editor: React 19 walks from each fiber that bails
+// out up to the root (`propagateParentContextChanges`).
+const hostDepth = 200;
+const HostContext = createContext(0);
+const nested = (child: ReactNode) => {
+  let element = child;
+  for (let i = 0; i < hostDepth; i++)
+    element = createElement(HostContext.Provider, { value: i }, element);
+  return element;
+};
+
+// Mounted as an app does, as react-prosemirror is below; `deep` under
+// hostDepth providers.
+const hostedReactWordgard =
+  (deep: boolean): Mount =>
+  (html, parent, plugins) => {
+    const { state, loaded, at } = wgState(html, plugins);
+    return new Promise((resolve) => {
+      let root: Root | null = null;
+      timings.start = now();
+      const Ready = () => {
+        useWordgardEffect((wg) => {
+          wg.flush();
+          parent.getBoundingClientRect();
+          timings.load = now() - timings.start;
+          resolve(wgEditor(wg, loaded, at, () => root?.unmount()));
+        }, []);
+        return null;
+      };
+      root = createRoot(parent);
+      const editor = createElement(
+        WordgardEditor,
+        { state },
+        createElement(WordgardDoc),
+        createElement(Ready)
+      );
+      root.render(deep ? nested(editor) : editor);
+    });
+  };
+
+// The document in a React root of its own: no host tree above it.
+const ownRootReactWordgard: Mount = async (html, parent, plugins) => {
   const { state, loaded, at } = wgState(html, plugins);
-  return new Promise((resolve) => {
-    let root: Root | null = null;
-    timings.start = now();
-    const Ready = () => {
-      useWordgardEffect((wg) => {
-        wg.flush();
-        parent.getBoundingClientRect();
-        timings.load = now() - timings.start;
-        resolve(wgEditor(wg, loaded, at, () => root?.unmount()));
-      }, []);
-      return null;
-    };
-    root = createRoot(parent);
-    root.render(
-      createElement(WordgardEditor, { state }, createElement(WordgardDoc), createElement(Ready))
-    );
-  });
+  timings.start = now();
+  const wg = ReactWordgard.create({ state, parent });
+  wg.flush();
+  parent.getBoundingClientRect();
+  timings.load = now() - timings.start;
+  // As plain Wordgard's: its React root isn't unmounted.
+  return wgEditor(wg, loaded, at, () => wg.dom.remove());
 };
 
 // Mounted as an app does, as react-wordgard is above.
@@ -409,18 +440,26 @@ const reactProseMirror: Mount = (html, parent, plugins) => {
 };
 
 const all: [string, Mount][] = [
-  ["react-wordgard", reactWordgard],
+  ["react-wordgard", hostedReactWordgard(false)],
   ["vue-wordgard", vueWordgard],
   ["Wordgard", wordgard],
   ["react-prosemirror", reactProseMirror],
   ["ProseMirror", proseMirror],
 ];
 
+// Run only when named: the host's depth, against no host.
+const variants: [string, Mount][] = [
+  [`react-wordgard (${hostDepth} providers)`, hostedReactWordgard(true)],
+  ["react-wordgard (own root)", ownRootReactWordgard],
+];
+
 // `VITE_BENCH_EDITORS=react-wordgard,Wordgard` runs only the editors named.
 const only = String(import.meta.env.VITE_BENCH_EDITORS ?? "")
   .split(",")
   .filter(Boolean);
-export const editors = all.filter(([name]) => !only.length || only.includes(name));
+export const editors = only.length
+  ? [...all, ...variants].filter(([name]) => only.includes(name))
+  : all;
 
 // The JS heap after a full garbage collection, in MB (Chromium flags in
 // vitest.config.ts).
@@ -435,8 +474,14 @@ export const heapNow = () => (Reflect.get(performance, "memory")?.usedJSHeapSize
 
 // React's development build has debug internals its production build lacks.
 export const reactBuild = () => {
-  const internals = Reflect.get(React, "__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED");
-  const build = internals && "ReactDebugCurrentFrame" in internals ? "development" : "production";
+  // React 18's, then 19's.
+  const internals =
+    Reflect.get(React, "__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED") ??
+    Reflect.get(React, "__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE");
+  const build =
+    internals && ("ReactDebugCurrentFrame" in internals || "actQueue" in internals)
+      ? "development"
+      : "production";
   if (build != (development ? "development" : "production"))
     throw new Error(`Expected another React build than ${build}`);
   return build;

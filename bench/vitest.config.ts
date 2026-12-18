@@ -2,7 +2,8 @@
 // Vue's production builds unless the mode ends in "development"; modes
 // containing "smoke" run small documents, to check the benchmark works, and
 // modes starting with "heap" or "profile" run the heap breakdown or the
-// CPU profiles instead of the timings.
+// CPU profiles instead of the timings. `VITE_BENCH_REACT=19` runs React 19
+// (the `react19` and `react-dom19` aliases) instead of the workspace's 18.
 import react from "@vitejs/plugin-react";
 import { playwright } from "@vitest/browser-playwright";
 import { fileURLToPath } from "node:url";
@@ -19,13 +20,22 @@ export default defineConfig(({ mode }) => {
   const nodeEnv = mode.endsWith("development") ? "development" : "production";
   // Read by Vite's dependency optimizer, which bundles React.
   process.env.NODE_ENV = nodeEnv;
+  const react19 = process.env.VITE_BENCH_REACT == "19";
   return {
     root,
     // Apart from the tests' cache, which holds React's development build.
-    cacheDir: `node_modules/.vite-bench-${nodeEnv}`,
+    cacheDir: `node_modules/.vite-bench-${nodeEnv}${react19 ? "-react19" : ""}`,
     plugins: [react()],
-    // The views from their src, as the tests.
-    resolve: { conditions: ["@stesura/source", ...defaultClientConditions] },
+    resolve: {
+      // The views from their src, as the tests.
+      conditions: ["@stesura/source", ...defaultClientConditions],
+      alias: react19
+        ? [
+            { find: /^react(\/.*)?$/, replacement: "react19$1" },
+            { find: /^react-dom(\/.*)?$/, replacement: "react-dom19$1" },
+          ]
+        : [],
+    },
     define: {
       "process.env.NODE_ENV": JSON.stringify(nodeEnv),
       // Vue's bundler build asks for its feature flags.

@@ -37,6 +37,30 @@ const formatLimit = 1000;
 const top = 25;
 // Not work: the profiler waiting, and its root.
 const idle = new Set(["(idle)", "(root)"]);
+// React's functions the chunked child lists plan weighs
+// (docs/chunked-child-lists-plan.md), React 19's walk first: listed even
+// when outside the top.
+const reactFunctions = [
+  "propagateParentContextChanges",
+  "propagateContextChanges",
+  "bailoutOnAlreadyFinishedWork",
+  "createWorkInProgress",
+  "beginWork",
+  "completeWork",
+  "reconcileChildrenArray",
+  "reconcileChildFibersImpl",
+  "updateClassInstance",
+  "updateClassComponent",
+  "updateFunctionComponent",
+  "updateSimpleMemoComponent",
+  "updateMemoComponent",
+  "jsx",
+  "createElement",
+  "commitRoot",
+  "commitMutationEffectsOnFiber",
+  "commitLayoutEffectOnFiber",
+];
+const isReact = (name: string) => /^react(-dom)?(19)?[_.]|^chunk-/.test(name.replace(/^\S+ /, ""));
 // react-wordgard's own functions: its sources are served as TypeScript, as are
 // the benchmark's, left out.
 const ours = (name: string) =>
@@ -102,6 +126,9 @@ const table = (title: string, profile: CpuProfile, count: number, what: string) 
   const busy =
     profile.ms - profile.functions.reduce((sum, f) => sum + (idle.has(f.name) ? f.self : 0), 0);
   const own = profile.functions.filter((f) => ours(f.name));
+  const react = reactFunctions.flatMap((fn) =>
+    profile.functions.filter((f) => f.name.startsWith(`${fn} `) && isReact(f.name))
+  );
   return [
     `${title}: ${ms(busy)} ms of work ${what}`,
     "",
@@ -110,6 +137,7 @@ const table = (title: string, profile: CpuProfile, count: number, what: string) 
       profile.functions.filter((f) => !idle.has(f.name))
     ),
     ...(own.length ? rows("react-wordgard's functions", own) : []),
+    ...(react.length ? rows("React's functions", react) : []),
     "| Script | Own (ms) |",
     "|---|---|",
     ...profile.files
