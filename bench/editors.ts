@@ -25,9 +25,9 @@ import { type Root, createRoot } from "react-dom/client";
 import { type App, createApp, defineComponent, h } from "vue";
 import { Command, enter } from "wordgard/command";
 import { Leaf, Plot } from "wordgard/doc";
-import { Wordgard } from "wordgard/editor";
+import { Decoration, Wordgard } from "wordgard/editor";
 import { undo as wgUndo } from "wordgard/history";
-import { GardState } from "wordgard/state";
+import { GardState, Transaction as GardTransaction } from "wordgard/state";
 import { Strong } from "wordgard/types";
 
 import {
@@ -77,6 +77,9 @@ type Editor = {
   format: (on: boolean) => void;
   bulk: (kind: Bulk, level: number) => BulkResult;
   undo: () => void;
+  // Proofreading's highlights on or off: a range wrapper in every paragraph,
+  // splitting its first run (Wordgard's editors only).
+  highlight?: (on: boolean) => void;
   // Whether the document is the one loaded, the stand-in plugins' edited
   // flags aside: undo is an edit too, which flags what it touches.
   pristine: () => boolean;
@@ -108,12 +111,37 @@ const unflagged = (json: unknown) =>
 const middle = (lengths: readonly number[]) =>
   lengths.slice(0, Math.floor(lengths.length / 2)).reduce((sum, len) => sum + len, 0) + 4;
 
+const setHighlighted = GardTransaction.Effect.define<boolean>();
+const highlighted = GardState.Field.define({
+  create: () => false,
+  update: (on: boolean, tr: GardTransaction) =>
+    tr.effects.find((effect) => effect.is(setHighlighted))?.value ?? on,
+});
+const highlightWrapper = Decoration.Range.wrapper("mark", { attributes: { class: "err" } });
+const noHighlights = Decoration.Range.set([]);
+const highlightsOf = new WeakMap<Plot, Decoration.Range.Set>();
+const highlights = Decoration.Range.source.of((state) => {
+  if (!state.field(highlighted)) return noHighlights;
+  const { doc } = state;
+  let set = highlightsOf.get(doc);
+  if (!set) {
+    const ranges: [Decoration.Range, number, number][] = [];
+    let pos = 0;
+    for (const node of doc.content) {
+      if (node.length > 7) ranges.push([highlightWrapper, pos + 3, pos + 6]);
+      pos += node.length;
+    }
+    highlightsOf.set(doc, (set = Decoration.Range.set(ranges)));
+  }
+  return set;
+});
+
 // The parsed document and its state, the cursor in the middle paragraph, as
 // ProseMirror's.
 const wgState = (html: string, plugins: boolean) => {
   const parsed = GardState.create({
     doc: html,
-    config: [...wgSchema, ...(plugins ? wgPlugins : [])],
+    config: [...wgSchema, highlighted, highlights, ...(plugins ? wgPlugins : [])],
   });
   const loaded = parsed.doc;
   const at = middle(loaded.content.map((node) => node.length));
@@ -189,6 +217,7 @@ const wgEditor = (wg: Wordgard, loaded: Plot, at: number, destroy: () => void): 
       Command.dispatch(wg, wgUndo);
       wg.flush();
     },
+    highlight: (on) => update({ effects: setHighlighted.of(on) }),
     pristine: () => unflagged(wg.state.doc.toJSON()) == unflagged(loaded.toJSON()),
     destroy,
   };

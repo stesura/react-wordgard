@@ -16,16 +16,19 @@ export type NodeView = {
   children: readonly ChildView[] | null;
 };
 
-// `key` is set on wrappers that must keep the element React committed: those
-// around a composition. `mark` is a React mark's, from the document.
+// `key` follows where it starts (iterDeco's spanKeys), or is the one React
+// committed around a composition. `mark` is a React mark's, from the document.
 export type WrapperChildView = {
   type: "wrapper";
   elt: DecoElt;
   spanning: boolean;
   children: ChildView[];
-  key?: string;
+  key: string;
   mark?: Mark;
 };
+
+// A text run's `key` follows where it starts, as a wrapper's does.
+export type TextChildView = { type: "text"; text: string; key: string };
 
 // A point widget. React draws a React widget, and nothing for the others:
 // ReactDocTile renders or reuses their DOM. A React point widget has a key that
@@ -40,7 +43,7 @@ export type WidgetChildView = {
 
 export type ChildView =
   | NodeView
-  | { type: "text"; text: string }
+  | TextChildView
   | WrapperChildView
   // The `<img class="wg-buffer">` at the start (-1) or end (1) of an inline plot.
   | { type: "buffer"; side: -1 | 1 }
@@ -84,6 +87,12 @@ export const wrapperView = (
   mark: Mark | undefined
 ): WrapperView =>
   mark && isComponentMark(elt) ? { elt, spanning, mark: documentMark(mark) } : { elt, spanning };
+
+// What a wrapper's key may pass to another wrapper with: its tag, and a React
+// mark's type, which draws another component. Not its attributes, whose change
+// is a patch.
+export const wrapperBase = ({ elt, mark }: { elt: DecoElt; mark?: Mark | undefined }) =>
+  mark ? `${elt.tagName}:${mark.type.name}` : elt.tagName;
 
 export const sameMark = (a: Mark | undefined, b: Mark | undefined) =>
   a == b || (!!a && !!b && a.eq(b));

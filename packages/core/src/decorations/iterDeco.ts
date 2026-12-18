@@ -8,6 +8,7 @@ import { isKept, pointMapper, samePlace, unchangedEnds } from "../changes.js";
 import type { CompositionView } from "../composition.js";
 import type { RenderStore } from "../renderStore.js";
 import { createNodeKey } from "../reactKeys.js";
+import type { DecoElt } from "../wordgardInternals.js";
 import type { Words } from "../words.js";
 import {
   type ChildView,
@@ -16,6 +17,7 @@ import {
   type WrapperChildView,
   type WrapperView,
   sameMark,
+  wrapperBase,
   wrapperView,
 } from "./childViews.js";
 import {
@@ -31,9 +33,14 @@ import { isComponentWrapper } from "./wrapperType.js";
 
 const isPoint = (view: ChildView | undefined) => view?.type == "buffer" || view?.type == "widget";
 
+// The key of a wrapper or text run starting where the walk is (spanKeys), by
+// its base ("text", or wrapperBase) and its element; `key` when it has one.
+type SpanKey = (base: string, elt: DecoElt | null, key?: string) => string;
+
 // A spanning wrapper continues the previous sibling when it draws the same
 // element, taking in the points between them (ContentUpdate.enterSpanning).
-const openWrapper = (views: ChildView[], { elt, spanning, mark }: WrapperView) => {
+const openWrapper = (views: ChildView[], view: WrapperView, spanKey: SpanKey) => {
+  const { elt, spanning, mark } = view;
   let i = views.length - 1;
   while (isPoint(views[i])) i--;
   const prev = views[i];
@@ -47,17 +54,23 @@ const openWrapper = (views: ChildView[], { elt, spanning, mark }: WrapperView) =
     prev.children.push(...views.splice(i + 1));
     return prev;
   }
-  const wrapper: WrapperChildView = { type: "wrapper", elt, spanning, children: [] };
+  const wrapper: WrapperChildView = {
+    type: "wrapper",
+    elt,
+    spanning,
+    children: [],
+    key: spanKey(wrapperBase(view), elt, view.key),
+  };
   if (mark) wrapper.mark = mark;
   views.push(wrapper);
   return wrapper;
 };
 
 // Adjacent text in the same wrapper is one text node (ContentUpdate.addText).
-const addText = (views: ChildView[], text: string) => {
+const addText = (views: ChildView[], text: string, spanKey: SpanKey) => {
   const last = views.at(-1);
   if (last?.type == "text") last.text += text;
-  else views.push({ type: "text", text });
+  else views.push({ type: "text", text, key: spanKey("text", null) });
 };
 
 // ensureHackNode: a textblock or inline plot needs a trailing <br> when it ends,
@@ -126,7 +139,19 @@ export type Layout = {
   pass: object;
   readonly views: readonly ChildView[];
   readonly flat: boolean;
+  readonly spans: readonly Span[];
 };
+
+// A wrapper or text run laid out, at any depth of a plot's content: its key,
+// and where it started, from the content's start.
+type Span = {
+  readonly offset: number;
+  readonly base: string;
+  readonly elt: DecoElt | null;
+  readonly key: string;
+};
+
+const noSpans: readonly Span[] = [];
 
 // Whether views laid out with `head` and `tail` views of a flat layout kept
 // are flat.
@@ -180,6 +205,63 @@ const pointKeys = (context: LayoutContext, old: Layout | undefined, oldStart: nu
   };
 };
 
+// An old layout's spans, by where their starts went.
+const spansByPos = (context: LayoutContext, old: Layout, oldStart: number) => {
+  const byPos = new Map<number, Span[]>();
+  if (!old.spans.length || !context.changes) return byPos;
+  const map = pointMapper(context.changes);
+  for (const span of old.spans)
+    for (const at of map(oldStart + span.offset)) {
+      const found = byPos.get(at);
+      if (found) found.push(span);
+      else byPos.set(at, [span]);
+    }
+  return byPos;
+};
+
+// The keys of a plot's wrappers and text runs. Each keeps the key of an old one
+// of its base whose start maps to its own, an equal one first, so adding or
+// removing one (a highlight splitting a styled run) leaves the others theirs:
+// keyed by their order instead, those after it would be remounted, or drawn
+// again with their neighbours' content. `reserved`: the keys a composition
+// keeps, which nothing else may take.
+const spanKeys = (
+  context: LayoutContext,
+  { old, oldStart, start }: { old: Layout | undefined; oldStart: number | null; start: number },
+  reserved: readonly (string | undefined)[]
+) => {
+  const used = new Set<string>();
+  for (const key of reserved) if (key !== undefined) used.add(key);
+  const spans: Span[] = [];
+  let byPos: Map<number, Span[]> | null = null;
+  const oldAt = (pos: number) => {
+    byPos ??= old && oldStart !== null ? spansByPos(context, old, oldStart) : null;
+    return byPos?.get(pos);
+  };
+  const keyAt = (pos: number, base: string, elt: DecoElt | null, given?: string) => {
+    let match: Span | undefined;
+    for (const span of given === undefined ? (oldAt(pos) ?? noSpans) : noSpans) {
+      if (span.base != base || used.has(span.key)) continue;
+      if (elt && span.elt?.eq(elt)) {
+        match = span;
+        break;
+      }
+      match ??= span;
+    }
+    const key = given ?? match?.key ?? createNodeKey();
+    used.add(key);
+    spans.push({ offset: pos - start, base, elt, key });
+    return key;
+  };
+  const rekey = (from: string, to: string) => {
+    const i = spans.findIndex((span) => span.key == from);
+    const span = spans[i];
+    if (span) spans[i] = { ...span, key: to };
+    return to;
+  };
+  return { keyAt, rekey, spans };
+};
+
 const sources = (wrappers: readonly WrapperSource[]): WrapperView[] =>
   wrappers.map((src) =>
     wrapperView(renderWrapper(src), spanningOf(src), src instanceof Mark ? src : undefined)
@@ -208,28 +290,40 @@ const indexByPos = (content: readonly Node[], head: number, middle: number, from
 };
 
 // The innermost wrapper's children, opening `wrappers` at the end of `views`.
-const wrapped = (views: ChildView[], wrappers: readonly WrapperView[]) => {
+const wrapped = (
+  views: ChildView[],
+  wrappers: readonly WrapperView[],
+  spanKey: SpanKey,
+  rekey: (from: string, to: string) => string
+) => {
   let target = views;
   for (const view of wrappers) {
-    const wrapper = openWrapper(target, view);
-    if (view.key) wrapper.key = view.key;
+    const wrapper = openWrapper(target, view, spanKey);
+    // Continuing an equal wrapper, it takes the composition's key, which stays
+    // its once the composition ends.
+    if (view.key && wrapper.key != view.key) wrapper.key = rekey(wrapper.key, view.key);
     target = wrapper.children;
   }
   return target;
 };
 
 // A text node's attributes and wrappers become spanning wrappers.
-const addTextNode = (target: ChildView[], text: string, shape: Decoration.Shape, words: Words) => {
+const addTextNode = (
+  target: ChildView[],
+  text: string,
+  shape: Decoration.Shape,
+  { words, spanKey }: { words: Words; spanKey: SpanKey }
+) => {
   while (shape instanceof Elt) {
     if (isComponentWrapper(shape)) throw new Error(`A ${words.name} wrapper can't wrap text`);
     const elt = Elt.create(shape.tagName, shape.attrs, [0]);
-    target = openWrapper(target, { elt, spanning: true }).children;
+    target = openWrapper(target, { elt, spanning: true }, spanKey).children;
     const [inner] = shape.children;
     if (inner === undefined || inner === 0 || typeof inner == "string")
       throw new Error("Unexpected text shape");
     shape = inner;
   }
-  addText(target, text);
+  addText(target, text, spanKey);
 };
 
 // A walk over a plot's content: what it laid out, and where it is.
@@ -242,6 +336,9 @@ type Walk = {
   readonly plots: { view: NodeView; plot: Plot; pos: number; fresh: boolean }[];
   readonly nodeView: (node: Node, shape: Decoration.Shape, pos: number) => NodeView;
   readonly pointKey: (pos: number, widget: Widget, side: number) => string;
+  // The keys of what starts at a position (spanKeys).
+  readonly spanKey: (pos: number) => SpanKey;
+  readonly rekey: (from: string, to: string) => string;
   // Where the walk is, for point widgets.
   at: number;
 };
@@ -251,7 +348,7 @@ const layoutWalker = (walk: Walk): DecoWalker => {
   return {
     enter: (node, shape, wrappers, pos) => {
       const view = walk.nodeView(node, shape, pos);
-      wrapped(views, sources(wrappers)).push(view);
+      wrapped(views, sources(wrappers), walk.spanKey(pos), walk.rekey).push(view);
       walk.plots.push({ view, plot: node, pos, fresh: walk.fresh || context.atoms.delete(node) });
       walk.at = pos + node.length;
       return false;
@@ -266,8 +363,10 @@ const layoutWalker = (walk: Walk): DecoWalker => {
       // `Leaf.Text.of("")` still makes empty text leaves; React draws nothing for
       // them.
       if (node.is(Leaf.Text) && !node.param) return;
-      const target = wrapped(views, sources(wrappers));
-      if (node.is(Leaf.Text)) addTextNode(target, node.param, shape, context.words);
+      const spanKey = walk.spanKey(pos);
+      const target = wrapped(views, sources(wrappers), spanKey, walk.rekey);
+      if (node.is(Leaf.Text))
+        addTextNode(target, node.param, shape, { words: context.words, spanKey });
       else target.push(walk.nodeView(node, shape, pos));
     },
     nodePart: (node) => {
@@ -294,12 +393,14 @@ const walkComposition = (
   const { context, start, views } = walk;
   const { layout, rendered } = composition;
   context.deco.walk(start, true, start + layout.from, walker);
-  const target = wrapped(views, layout.wrappers);
+  const spanKey = walk.spanKey(start + layout.from);
+  const target = wrapped(views, layout.wrappers, spanKey, walk.rekey);
   if (layout.cursor) target.push({ type: "buffer", side: -1 });
   else
     target.push({
       type: "composition",
-      key: rendered?.key ?? "composition",
+      // React's text node keeps its key once the composition ends.
+      key: rendered ? spanKey("text", null, rendered.key) : "composition",
       rendered: rendered?.text ?? null,
     });
   walk.at = start + layout.to;
@@ -369,6 +470,15 @@ export const iterDeco = (
   const to = end - sizeOf(content, middle, content.length);
   const indexAt = indexByPos(content, head, middle, from);
   let pointKeysAt: ReturnType<typeof pointKeys> | null = null;
+  const { composition } = context;
+  const composing = composition?.plot == plot ? composition : null;
+  const keys = spanKeys(
+    context,
+    { old, oldStart, start },
+    composing
+      ? [...composing.layout.wrappers.map((wrapper) => wrapper.key), composing.rendered?.key]
+      : []
+  );
   const walk: Walk = {
     context,
     start,
@@ -382,11 +492,12 @@ export const iterDeco = (
     },
     pointKey: (pos, widget, side) =>
       (pointKeysAt ??= pointKeys(context, old, oldStart))(pos, widget, side),
+    spanKey: (pos) => (base, elt, key) => keys.keyAt(pos, base, elt, key),
+    rekey: keys.rekey,
     at: start,
   };
   const walker = layoutWalker(walk);
-  const { composition } = context;
-  if (composition?.plot == plot) walkComposition(walk, walker, composition, end);
+  if (composing) walkComposition(walk, walker, composing, end);
   else context.deco.walk(from, true, to, walker);
   const { views } = walk;
   for (const { view, plot, pos, fresh } of walk.plots)
@@ -404,6 +515,7 @@ export const iterDeco = (
     pass: context.pass,
     views: laid,
     flat: isFlat(plot, laid, head, tail),
+    spans: keys.spans,
   });
   return laid;
 };

@@ -11,6 +11,7 @@ import { ReactWordgard } from "../ReactWordgard.js";
 import { DecorationRoot } from "../components/DecorationRoot.js";
 import { createShape } from "../decorations/ReactShapeType.js";
 import { composeIn, drawn, textIn, typeInto } from "../../../../test/editing.js";
+import { wrapperKeyCases } from "../../../../test/wrapper-keys.js";
 
 const mounts = { heading: 0, image: 0, quote: 0 };
 
@@ -295,5 +296,22 @@ describe("React keys", () => {
     expect(mounts.quote).toBe(mounted);
     expect(wg.state.doc.textContent({ blockSeparator: "|" })).toBe("xyzwv|q|r|a|c");
     expect(drawn(wg)).toEqual(fresh(wg));
+  });
+});
+
+describe("Wrapper keys", () => {
+  wrapperKeyCases({
+    create: ({ doc, state, config = [] }) => {
+      const parent = document.createElement("div");
+      document.body.appendChild(parent);
+      const wg = state
+        ? ReactWordgard.create({ state, parent })
+        : ReactWordgard.create({ doc, config: [basicSchema(), image(), config], parent });
+      wg.flush();
+      editors.push(wg);
+      return wg;
+    },
+    image: Decoration.Tag.shape(Image, ImageShape),
+    mounts: () => mounts.image,
   });
 });

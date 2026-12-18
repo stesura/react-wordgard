@@ -1,5 +1,6 @@
 ## Unreleased
 
+- A decoration added or removed in a paragraph (a proofreading highlight splitting a styled run) no longer remounts the rest of the paragraph (`@stesura/wordgard-view`'s keys).
 - React no longer walks the whole editor on every commit while it has focus: the editing host hides its `contentEditable` from React's selection read.
 
 ## 0.5.0 (2026-12-12)

@@ -1,3 +1,7 @@
+## Unreleased
+
+- A decoration added or removed in a paragraph (a proofreading highlight splitting a styled run) no longer remounts the rest of the paragraph (`@stesura/wordgard-view`'s keys).
+
 ## 0.5.0 (2026-12-12)
 
 ### Breaking changes

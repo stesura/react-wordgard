@@ -187,6 +187,79 @@ const bulk = async (
 
 type BulkRun = Awaited<ReturnType<typeof bulk>>;
 
+// Elements and text nodes the editor put in the page.
+const addedNodes = (records: readonly MutationRecord[]) => {
+  let count = 0;
+  for (const record of records)
+    for (const node of record.addedNodes) {
+      count++;
+      const walker = document.createTreeWalker(
+        node,
+        NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT
+      );
+      while (walker.nextNode()) count++;
+    }
+  return count;
+};
+
+// Proofreading's highlights landing on the styled document, then going: the
+// time, and the DOM nodes added (a highlight splitting a run mounts 5).
+const highlight = async (mount: Mount, n: number) => {
+  const parent = mountPoint();
+  const editor = await mount(styledHTML(n), parent, false);
+  const observer = new MutationObserver(() => {});
+  observer.observe(parent, { childList: true, subtree: true });
+  const step = (on: boolean) => {
+    observer.takeRecords();
+    const ms = time(parent, () => editor.highlight?.(on));
+    return { ms, added: addedNodes(observer.takeRecords()) };
+  };
+  const on = step(true);
+  const off = step(false);
+  observer.disconnect();
+  editor.destroy();
+  parent.remove();
+  await settle();
+  return { on, off };
+};
+
+type HighlightRun = Awaited<ReturnType<typeof highlight>>;
+
+const highlightRows = async () => {
+  const rows: string[] = [];
+  const active = editors.filter(([name]) => name.includes("ordgard"));
+  for (const [, mount] of active) await highlight(mount, 20);
+  for (const n of sizes) {
+    const results = new Map<string, HighlightRun[]>();
+    for (let r = 0; r < runs; r++)
+      for (const [name, mount] of active)
+        results.set(name, [...(results.get(name) ?? []), await highlight(mount, n)]);
+    for (const [name, list] of results) {
+      const m = (f: (run: HighlightRun) => number) => fixed(median(list.map(f)));
+      const row = [
+        n,
+        name,
+        m((run) => run.on.ms),
+        m((run) => run.on.added),
+        m((run) => run.off.ms),
+        m((run) => run.off.added),
+      ];
+      rows.push(`| ${row.join(" | ")} |`);
+      log(rows.at(-1) ?? "");
+    }
+  }
+  return rows;
+};
+
+const highlightTable = (rows: string[]) => [
+  "",
+  "### Highlight every paragraph (styled document: a range wrapper splitting each paragraph's first run)",
+  "",
+  "| Paragraphs | Editor | On (ms) | Nodes added | Off (ms) | Nodes added |",
+  "|---|---|---|---|---|---|",
+  ...rows,
+];
+
 const log = (text: string) => {
   // As it goes, so a crash keeps what came before.
   // eslint-disable-next-line no-console -- the benchmark's output
@@ -369,6 +442,7 @@ it("times the editors", async () => {
   const plainSummary: Summary = new Map();
   const plain = await interactionRows(false, plainSummary);
   const plainBulk = await bulkRows(false, plainSummary);
+  const highlighting = await highlightRows();
   const pluginsSummary: Summary = new Map();
   const withPlugins = await interactionRows(true, pluginsSummary);
   const withPluginsBulk = await bulkRows(true, pluginsSummary);
@@ -386,6 +460,7 @@ it("times the editors", async () => {
       "",
       ...interactionTable(plain),
       ...bulkTables(plainBulk),
+      ...highlightTable(highlighting),
       "",
       "## With the stand-in plugins",
       ...summaryTables(pluginsSummary),

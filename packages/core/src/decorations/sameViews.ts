@@ -18,7 +18,7 @@ const sameView = (view: ChildView, other: ChildView): boolean => {
     case "node":
       return other.type == "node" && view.key == other.key && sameNodeView(view, other);
     case "text":
-      return other.type == "text" && view.text == other.text;
+      return other.type == "text" && view.key == other.key && view.text == other.text;
     case "wrapper":
       return (
         other.type == "wrapper" &&

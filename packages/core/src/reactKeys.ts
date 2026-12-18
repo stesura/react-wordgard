@@ -167,20 +167,21 @@ const typeId = (type: Widget.Type<unknown>) => {
 };
 
 // The keys of a list of sibling views (ChildNodeViews renders them, ReactDocTile
-// records them), paired with them. A node's key comes from ReactKeys, through
-// its view (iterDeco); other
-// views are keyed after their previous sibling, so a text run keeps its text
-// node while its start changes. Widgets don't count as that sibling: one
-// coming or going leaves the next text node alone. React point widgets come
-// with keys (iterDeco); other widgets are keyed after the sibling on their
-// side (the next one for a positive side, as a `before` widget sticks to its
+// records them), paired with them. A node's key comes from ReactKeys, a text
+// run's and a wrapper's from where they start (iterDeco), all through their
+// views. Buffers and the trailing <br> are keyed after their previous sibling. Widgets don't
+// count as that sibling: one coming or going leaves the next view alone. React
+// point widgets come with keys (iterDeco); other widgets are keyed after the
+// sibling on their side (the next one for a positive side, as a `before` widget sticks to its
 // node) and their type, so a React tag widget keeps its instance while its
 // node does.
 // A composition, and the wrappers around it, keep the keys of the nodes React
 // committed there, and nothing else in their list may take those.
 export const childViewKeys = (views: readonly ChildView[]) => {
   const fixed = (view: ChildView) =>
-    view.type == "composition" || view.type == "wrapper" ? view.key : undefined;
+    view.type == "composition" || view.type == "wrapper" || view.type == "text"
+      ? view.key
+      : undefined;
   const taken = new Set<string>();
   for (const view of views) {
     const key = fixed(view);

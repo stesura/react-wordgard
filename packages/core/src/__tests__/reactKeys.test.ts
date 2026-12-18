@@ -1,12 +1,14 @@
 // Modelled on react-prosemirror's reactKeys tests: keys follow nodes through
 // edits, and new nodes get new ones.
-import { Leaf, type Plot } from "wordgard/doc";
+import { Elt, Leaf, type Plot } from "wordgard/doc";
+import { Widget } from "wordgard/editor";
 import { joinBackward, splitTextblock } from "wordgard/command";
 import { basicSchema, blockquote, codeBlock, image } from "wordgard/schema";
 import { GardState, type Transaction } from "wordgard/state";
 import { CodeBlock, Heading, Image, Paragraph } from "wordgard/types";
 
-import { type ReactKeys, addFreshKeys, mapKeys } from "../reactKeys.js";
+import type { ChildView } from "../decorations/childViews.js";
+import { type ReactKeys, addFreshKeys, childViewKeys, mapKeys } from "../reactKeys.js";
 
 type Editor = { state: GardState; keys: ReactKeys };
 
@@ -238,5 +240,46 @@ describe("reactKeys", () => {
     const after = apply(before, { changes: { from: 6, insert: [Leaf.text("x")] } });
     expect(firstChild(after.state.doc)).toBe(quote);
     expect(keysOf(after, quote)).toBe(quoteKeys);
+  });
+});
+
+describe("childViewKeys", () => {
+  const text = (value: string, key: string): ChildView => ({ type: "text", text: value, key });
+  const wrapper = (key: string): ChildView => ({
+    type: "wrapper",
+    elt: Elt.mk<Widget | string>("span", [0]),
+    spanning: true,
+    children: [text("x", "x")],
+    key,
+  });
+  const keysOf = (views: readonly ChildView[]) => childViewKeys(views).map(({ key }) => key);
+
+  it("takes text runs' and wrappers' keys from their views", () => {
+    expect(
+      keysOf([
+        text("a", "t1"),
+        wrapper("w1"),
+        wrapper("w2"),
+        text("b", "t2"),
+        { type: "buffer", side: 1 },
+        { type: "trailingHack" },
+      ])
+    ).toEqual(["t1", "w1", "w2", "t2", "t2>buffer1", "t2>buffer1>trailingHack"]);
+  });
+
+  it("keys buffers and the trailing <br> after their previous sibling, past the keys taken", () => {
+    const keys = keysOf([
+      { type: "buffer", side: -1 },
+      { type: "widget", widget: Widget.br, side: 1 },
+      { type: "composition", key: ">buffer-1>trailingHack", rendered: "b" },
+      { type: "trailingHack" },
+    ]);
+    // The widget is keyed after the composition, its next sibling.
+    expect(keys.filter((_, i) => i != 1)).toEqual([
+      ">buffer-1",
+      ">buffer-1>trailingHack",
+      ">buffer-1>trailingHack>trailingHack",
+    ]);
+    expect(new Set(keys).size).toBe(keys.length);
   });
 });
