@@ -1,4 +1,4 @@
-## Unreleased
+## 0.6.3 (2026-12-19)
 
 - `useEditorEffect`'s cleanup may dispatch: one a commit inside the editor's flush runs (a component a store change unmounts) waits for the flush, where it threw "Cannot dispatch new updates during the editor flush phase". It still runs before the effect's next run.
 

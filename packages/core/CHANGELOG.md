@@ -1,4 +1,4 @@
-## Unreleased
+## 0.6.3 (2026-12-19)
 
 - The editor value's `cleanUp` runs an effect's cleanup now, or after the flush under way, before the effect's next run: both views' `useEditorEffect` use it.
 
