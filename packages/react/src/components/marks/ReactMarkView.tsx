@@ -5,6 +5,7 @@ import type { Mark } from "wordgard/doc";
 
 import {
   type DecoElt,
+  checkPosRead,
   createDecorationHandlers,
   createShapeHandle,
   decorationRoot,
@@ -23,6 +24,7 @@ export const ReactMarkView = ({ elt, mark, children }: Props) => {
   const [{ handle, ref, contentDOMRef }] = useState(createShapeHandle);
   const [handlers] = useState(() =>
     createDecorationHandlers(() => {
+      checkPosRead(handle.root);
       const tile = handle.root?.isConnected ? handle.root.wgTile : undefined;
       if (!tile) throw new Error("This React mark isn't drawn");
       return tile.posBefore;

@@ -376,7 +376,7 @@ remounts when the node is replaced whole, changes type or moves to another paren
 | `{...props}` and `ref` on a root drawn by hand       | `v-bind="attrs"`, `attrs` from `useDecorationAttrs()`     |
 | `useEditorStateSelector(selector)`                   | `computed` over `useEditorState()`                        |
 | `useEditorEventCallback(callback)`                   | a plain function using `useWordgard()`                    |
-| `useEditorEffect(effect, deps)`                      | `useEditorEffect(effect, source)`                         |
+| `useEditorEffect(effect, deps)`                      | `useEditorEffect(effect, source)`: without one, once      |
 | `NodeRootProps` in a node wrapper                    | attributes on its `<WrappedNode />`                       |
 | `useWordgard()` under a `WordgardScope` that changes | `useWordgardRef()`                                        |
 | `useMergedDOMRefs(...refs)`, a ref callback          | `useMergedDOMRefs(...refs)`, a function `:ref`            |
@@ -402,6 +402,10 @@ remounts when the node is replaced whole, changes type or moves to another paren
   elsewhere. "…is used outside a Wordgard editor": an editor composable outside `WordgardEditor`.
 - "This Vue shape or wrapper isn't drawn" (or widget, mark): `useNodePos()`'s function called
   during setup, in `onMounted` or after unmount.
+- "getPos() called during render" (development only): the same function called in a `computed`,
+  a template or an immediate watcher of a decoration the editor draws anew. Call it in a handler,
+  `useEditorEffect` or `useEditorLayoutEffect`; to know whether a node is the one a field names,
+  compare nodes (`state.doc.nodeAt(pos) == node`), not positions.
 - "A Vue wrapper can't wrap a native widget: draw … with a Vue widget", "A Vue wrapper can't wrap
   text".
 - "This editor is already rendered by another WordgardDoc": one `WordgardDoc` per editor.

@@ -6,6 +6,7 @@ import type { Widget } from "wordgard/editor";
 import {
   VOID,
   attrsToRecord,
+  checkPosRead,
   createDecorationHandlers,
   decorationRoot,
   rootReplaced,
@@ -32,6 +33,7 @@ export const WidgetView = defineComponent(
     if (!instance) throw new Error("No component instance");
     let root: Element | null = null;
     const handlers = createDecorationHandlers(() => {
+      checkPosRead(root);
       // A removed element keeps its last tile.
       const tile = root?.isConnected && root.wgTile;
       if (!tile) throw new Error("This Vue widget isn't drawn");

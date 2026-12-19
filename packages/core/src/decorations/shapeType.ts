@@ -5,6 +5,7 @@
 // wrappers, and the sorting of the DOM records their components' own commits make.
 import { Attributes, type Node as DocNode, Elt } from "wordgard/doc";
 
+import { checkPosRead, editorAround } from "../helpers/posReads.js";
 import { isDrawnRoot } from "../viewRoots.js";
 import { ignoresMutation } from "./decorationHandlers.js";
 import { rootReplaced, swapsRoots } from "./replacedRoots.js";
@@ -131,17 +132,11 @@ export const createWrapperHandle = () => {
 // root's, or the one around it when wrapped. Also a node wrapper's, from the
 // node's root. `name` is the framework's, for the error.
 export const nodePos = (handle: { readonly root: Element | null }, name: string) => () => {
+  checkPosRead(handle.root);
   let tile = handle.root?.isConnected ? handle.root.wgTile : undefined;
   while (tile && !tile.tag) tile = tile.parent ?? undefined;
   if (!tile) throw new Error(`This ${name} shape or wrapper isn't drawn`);
   return tile.posBefore;
-};
-
-// The content element of the editor `node` is in: an editor nested in a
-// shape's chrome (a sub-editor) has its own.
-const editorAround = (node: Node | null) => {
-  for (let cur = node; cur; cur = cur.parentNode) if (cur.wgTile?.isDoc) return cur;
-  return null;
 };
 
 // The React shape or wrapper whose chrome or structure `node` is in: the

@@ -1,5 +1,6 @@
 ## 0.6.1 (2026-12-18)
 
+- In development, a decoration's `getPos()` called while the editor draws (a selector, a `computed`, a render) throws "getPos() called during render": it read the previous build's tiles there, or threw only when the node had no root yet.
 - A wrapper or text run keeps its React and Vue key by where it starts, mapped through the changes: a decoration added or removed in a paragraph (a proofreading highlight splitting a styled run) no longer remounts every later sibling, only what it adds.
 
 ## 0.6.0 (2026-12-17)

@@ -7,6 +7,7 @@ import {
   type ChildView,
   type DecoElt,
   attrsToRecord,
+  checkPosRead,
   createDecorationHandlers,
   createShapeHandle,
   decorationRoot,
@@ -28,6 +29,7 @@ export const VueMarkView = defineComponent(
     if (!instance) throw new Error("No component instance");
     const { handle, ref, contentDOMRef } = createShapeHandle();
     const handlers = createDecorationHandlers(() => {
+      checkPosRead(handle.root);
       const tile = handle.root?.isConnected ? handle.root.wgTile : undefined;
       if (!tile) throw new Error("This Vue mark isn't drawn");
       return tile.posBefore;

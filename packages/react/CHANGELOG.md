@@ -1,5 +1,6 @@
 ## 0.6.1 (2026-12-18)
 
+- In development, a decoration's `getPos()` called while the editor draws (a selector, a `computed`, a render) throws "getPos() called during render": it read the previous build's tiles there, or threw only when the node had no root yet.
 - A decoration added or removed in a paragraph (a proofreading highlight splitting a styled run) no longer remounts the rest of the paragraph (`@stesura/wordgard-view`'s keys).
 - React no longer walks the whole editor on every commit while it has focus: the editing host hides its `contentEditable` from React's selection read.
 

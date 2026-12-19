@@ -6,6 +6,7 @@ import type { Widget } from "wordgard/editor";
 import { DecorationContext } from "../contexts/DecorationContext.js";
 import {
   VOID,
+  checkPosRead,
   createDecorationHandlers,
   decorationRoot,
   rootReplaced,
@@ -32,6 +33,7 @@ export const WidgetView = memo(
     const root = useRef<Element | null>(null);
     const [handlers] = useState(() =>
       createDecorationHandlers(() => {
+        checkPosRead(root.current);
         // A removed element keeps its last tile.
         const tile = root.current?.isConnected && root.current.wgTile;
         if (!tile) throw new Error("This React widget isn't drawn");

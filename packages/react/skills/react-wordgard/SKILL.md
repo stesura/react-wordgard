@@ -621,6 +621,10 @@ https://wordgard.net/docs/prosemirror/
   `Wordgard.create`.
 - "This React shape or wrapper isn't drawn" (or widget, or mark): `useNodePos()`'s function called
   during render or after unmount; call it in handlers and effects.
+- "getPos() called during render" (development only): the same function called in a selector, a
+  render or a layout effect while the editor draws, where it reads the previous build's tiles.
+  Call it in a handler, `useEditorEffect` or `useEditorLayoutEffect`; to know whether a node is the
+  one a field names, compare nodes (`state.doc.nodeAt(pos) == node`), not positions.
 - "Leaf nodes shapes shouldn't have a content hole": a React shape's `.of(element)` given to a
   leaf; use `.of(element, { atom: true })`.
 - "A React wrapper can't wrap a native widget: draw … with a React widget", "A React wrapper

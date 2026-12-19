@@ -46,6 +46,7 @@ export {
   type StateField,
 } from "./editorStore.js";
 export { attrsToRecord, localTagName, namespaced } from "./helpers/elt.js";
+export { checkPosRead } from "./helpers/posReads.js";
 export { staticCopy } from "./helpers/staticCopy.js";
 export { isTrailingBreak } from "./helpers/trailingBreak.js";
 export { childViewKeys } from "./reactKeys.js";

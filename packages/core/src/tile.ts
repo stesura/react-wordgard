@@ -15,6 +15,7 @@ import { Widget, type Wordgard } from "wordgard/editor";
 import type { GardState } from "wordgard/state";
 
 import { attrsToRecord, localTagName } from "./helpers/elt.js";
+import { whileCommitting } from "./helpers/posReads.js";
 import { stopsEvent } from "./decorations/decorationHandlers.js";
 import { editorOf } from "./editorStore.js";
 import { type RenderStore, publishCells } from "./renderStore.js";
@@ -1513,10 +1514,12 @@ const render = (dom: Element, laid: Laid, options: BuildOptions) => {
   entry.last = laid;
   let takeBack = () => {};
   try {
-    entry.renderer.commit(state, views, () => {
-      takeBack = publishCells(entry.store);
-      editor.publish(state);
-    });
+    whileCommitting(dom, () =>
+      entry.renderer.commit(state, views, () => {
+        takeBack = publishCells(entry.store);
+        editor.publish(state);
+      })
+    );
   } catch (error) {
     // The tiles can't be built over DOM the renderer hasn't committed. It
     // draws what the stores then hold, so they get back what it last
