@@ -1,3 +1,7 @@
+## 0.6.2 (2026-12-19)
+
+No changes of its own: released with the other packages.
+
 ## 0.6.1 (2026-12-18)
 
 - In development, a decoration's `getPos()` called while the editor draws (a selector, a `computed`, a render) throws "getPos() called during render": it read the previous build's tiles there, or threw only when the node had no root yet.
