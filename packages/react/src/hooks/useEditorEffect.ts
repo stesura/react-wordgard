@@ -6,8 +6,8 @@ import { useEditorContext } from "../contexts/EditorContext.js";
 
 /**
  * Runs `effect` once the editor's DOM is up to date: after the flush under way or pending, else in
- * a microtask, never inside React's commit. It may read layout and dispatch; what it sets shows a
- * frame later. For focus, follow-up dispatches and menus. The dependencies work as React's. Don't
+ * a microtask, never inside React's commit. It may read layout and dispatch, and so may its cleanup
+ * (one an update's commit runs waits for the flush); what it sets shows a frame later. For focus, follow-up dispatches and menus. The dependencies work as React's. Don't
  * read the editor's layout from a plain React effect: it can run inside Wordgard's update, before
  * the editor's view of the new DOM exists.
  */
@@ -15,7 +15,7 @@ export const useEditorEffect = (
   effect: (wg: Wordgard) => void | (() => void),
   dependencies?: DependencyList
 ) => {
-  const { wg, afterFlush, cancel } = useEditorContext();
+  const { wg, afterFlush, cancel, cleanUp } = useEditorContext();
   useLayoutEffect(
     () => {
       let cleanup: void | (() => void);
@@ -25,7 +25,7 @@ export const useEditorEffect = (
       afterFlush(run);
       return () => {
         cancel(run);
-        if (typeof cleanup == "function") cleanup();
+        if (typeof cleanup == "function") cleanUp(cleanup);
       };
     },
     // The caller's dependencies, as with React's own effects, and the editor:

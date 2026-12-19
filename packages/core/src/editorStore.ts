@@ -71,6 +71,10 @@ export type EditorValue = {
   // commit (a flush from inside it couldn't render), before the paint.
   readonly afterFlush: (effect: () => void) => void;
   readonly cancel: (effect: () => void) => void;
+  // Runs an effect's cleanup now, or, met inside a flush (a commit the flush's
+  // publish runs), after it, where it may dispatch: queued with the effects,
+  // before the effect's re-run.
+  readonly cleanUp: (cleanup: () => void) => void;
   readonly measures: Set<Measure>;
   // Schedules the measures in the editor's next read phase.
   readonly requestMeasure: () => void;
@@ -140,8 +144,17 @@ export const editorOf = (wg: Wordgard): Editor => {
   let requested = false;
   // After a flush the DOM shows `state`, even when a dispatch since then
   // (an update listener's) has put `wg.state` ahead.
+  const cleanups = new WeakSet<() => void>();
   const runEffects = () => {
-    if (!wg.connected) return;
+    if (!wg.connected) {
+      // An effect never runs off the page; a cleanup still does.
+      for (const effect of effects) {
+        if (!cleanups.has(effect)) continue;
+        effects.delete(effect);
+        effect();
+      }
+      return;
+    }
     const pending = new Set(effects);
     effects.clear();
     taken.push(pending);
@@ -205,6 +218,11 @@ export const editorOf = (wg: Wordgard): Editor => {
     cancel: (effect) => {
       effects.delete(effect);
       for (const pending of taken) pending.delete(effect);
+    },
+    cleanUp: (cleanup) => {
+      if (!editor.flushing) return cleanup();
+      cleanups.add(cleanup);
+      effects.add(cleanup);
     },
     measures,
     requestMeasure: () => wg.scheduleDOMRead(readMeasures),

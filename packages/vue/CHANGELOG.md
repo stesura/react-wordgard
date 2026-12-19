@@ -1,3 +1,7 @@
+## Unreleased
+
+- `useEditorEffect`'s cleanup may dispatch: one the editor's flush runs (a component the document draws, unmounted by an edit) waits for the flush, where it threw "Cannot dispatch new updates during the editor flush phase". It still runs before the effect's next run.
+
 ## 0.6.2 (2026-12-19)
 
 No changes of its own: released with the other packages.

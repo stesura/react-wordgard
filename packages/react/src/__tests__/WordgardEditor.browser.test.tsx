@@ -16,7 +16,7 @@ import { createRoot } from "react-dom/client";
 import { Leaf, Plot } from "wordgard/doc";
 import { Decoration, Widget, Wordgard } from "wordgard/editor";
 import { basicSchema, blockquote, bulletList, image } from "wordgard/schema";
-import { GardSelection, GardState, type Transaction } from "wordgard/state";
+import { GardSelection, GardState, Transaction } from "wordgard/state";
 import { Image, Paragraph, Strong } from "wordgard/types";
 
 import { WordgardDoc } from "../components/WordgardDoc.js";
@@ -574,6 +574,29 @@ describe("hooks", () => {
     edit(wg, { changes: { from: 0, insert: [Paragraph.create([Leaf.text("new")])] } });
     flushSync(() => root.unmount());
     expect(log).toEqual(["run 3", "clean 3", "run 4", "clean 4"]);
+  });
+
+  it("useEditorEffect's cleanup may dispatch when a flush unmounts it", async () => {
+    const off = Transaction.Effect.define<null>();
+    const ping = Transaction.Effect.define<null>();
+    const flag = GardState.Field.define<boolean>({
+      create: () => true,
+      update: (value, tr) => (tr.effects.some((effect) => effect.is(off)) ? false : value),
+    });
+    const pings = GardState.Field.define<number>({
+      create: () => 0,
+      update: (value, tr) => value + tr.effects.filter((effect) => effect.is(ping)).length,
+    });
+    const Child = () => {
+      useEditorEffect((wg) => () => wg.dispatch({ effects: ping.of(null) }), []);
+      return null;
+    };
+    const Host = () => (useEditorStateSelector((state) => state.field(flag)) ? <Child /> : null);
+    const { wg } = hosted(<Host />, [flag, pings]);
+    await tick();
+    // The commit unmounting Child runs inside the flush (a store published under flushSync).
+    edit(wg, { effects: off.of(null) });
+    expect(wg.state.field(pings)).toBe(1);
   });
 
   it("useEditorEventCallback is stable and gets the editor", () => {

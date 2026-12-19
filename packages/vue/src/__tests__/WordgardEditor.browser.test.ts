@@ -796,6 +796,33 @@ describe("composables", () => {
     expect(log).toEqual(["run 3", "clean 3", "run 4", "clean 4"]);
   });
 
+  it("useEditorEffect's cleanup may dispatch when a flush unmounts it", async () => {
+    const ping = Transaction.Effect.define<null>();
+    const pings = GardState.Field.define<number>({
+      create: () => 0,
+      update: (value, tr) => value + tr.effects.filter((effect) => effect.is(ping)).length,
+    });
+    const Pinger = defineComponent({
+      props: ["value"],
+      setup: () => {
+        useEditorEffect((wg) => () => wg.dispatch({ effects: ping.of(null) }));
+        return () => h("span", { class: "w" });
+      },
+    });
+    const Widgeted = createWidgetTypeWithRender({ render: label, component: Pinger });
+    const { wg } = hosted(
+      [],
+      [pings, blockquote(), Decoration.Tag.widget(Blockquote, "start", Widgeted.of("p"))]
+    );
+    edit(wg, {
+      changes: { from: 0, insert: [Blockquote.create([Paragraph.create([Leaf.text("q")])])] },
+    });
+    await settle();
+    // Drawn in the document, its component unmounts inside the flush.
+    edit(wg, { changes: { from: 0, to: wg.state.doc.content[0]?.length ?? 0 } });
+    expect(wg.state.field(pings)).toBe(1);
+  });
+
   it("useEditorLayoutEffect writes on the same paint as the document update", () => {
     const reads: number[] = [];
     // A widget showing the height of the paragraph it starts.

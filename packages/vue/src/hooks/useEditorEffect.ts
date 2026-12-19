@@ -8,7 +8,8 @@ import { currentEditor, useEditorSource } from "../contexts/EditorContext.js";
 
 /**
  * Runs `effect` once the editor's DOM is up to date: after the flush under way or pending, else in
- * a microtask. It may read layout and dispatch; what it sets shows a frame later. For focus,
+ * a microtask. It may read layout and dispatch, and so may its cleanup (one a flush runs waits for
+ * it); what it sets shows a frame later. For focus,
  * follow-up dispatches and menus. It runs once mounted, then again whenever `source` (what `watch`
  * takes: a ref, a getter, or an array of them) or a `WordgardScope`'s editor changes, after the
  * cleanup `effect` returned, which also runs on unmount. Don't read the editor's layout from a
@@ -27,7 +28,7 @@ export const useEditorEffect = (
   };
   const clean = () => {
     editor?.cancel(run);
-    if (typeof cleanup == "function") cleanup();
+    if (typeof cleanup == "function") editor?.cleanUp(cleanup);
     cleanup = undefined;
   };
   const schedule = () => {
