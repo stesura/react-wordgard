@@ -1,6 +1,6 @@
 // The one place depending on Wordgard internals missing from its typings. The declarations are
 // trusted, not checked: re-read them against Wordgard's source after `npm run update-wordgard`.
-import { type Attributes, type Node as DocNode, Elt, type Mark } from "wordgard/doc";
+import { type Attributes, type Node as DocNode, Elt, type Mark, type Plot } from "wordgard/doc";
 import { Decoration, Widget, Wordgard } from "wordgard/editor";
 import { basicSchema } from "wordgard/schema";
 import { GardState } from "wordgard/state";
@@ -58,6 +58,15 @@ export interface DOMObserver {
   // delivered that the next flush reads.
   observer: MutationObserver;
   queue: MutationRecord[];
+}
+
+export interface InputState {
+  // The document the DOM shows, with the edits the browser made in it since the last flush, and
+  // the last `beforeinput`, its range in that document.
+  readonly domDoc: Plot.Doc;
+  readonly pendingInputEvent: {
+    readonly domRange: { readonly from: number; readonly to: number } | null;
+  } | null;
 }
 
 interface DocTileClass {

@@ -7,7 +7,7 @@ import { GardState } from "wordgard/state";
 import { editorEventHandlers, hasEditorEventHandlers } from "./contexts/editorEvents.js";
 import { editorOf } from "./editorStore.js";
 import { RefusedUpdate, mountDocTile, observeShapes } from "./tile.js";
-import { type DOMObserver, DocTile } from "./wordgardInternals.js";
+import { type DOMObserver, DocTile, type InputState } from "./wordgardInternals.js";
 
 // Asks Wordgard for a frame: a no-op read schedules a flush.
 const retry = () => {};
@@ -26,6 +26,7 @@ export class RenderedWordgard
   // Exists at runtime; Wordgard's typings omit it.
   declare docTile: DocTile;
   declare observer: DOMObserver;
+  declare inputState: InputState;
   declare scheduleFlush: () => void;
 
   constructor(spec: Wordgard.Spec, tiles: DocTiles, hosted: boolean) {
@@ -71,7 +72,25 @@ export class RenderedWordgard
       this.observer.queue.push(...records);
       this.scheduleFlush();
     });
+    // On the outer element: after Wordgard's own handler, which is on the content element.
+    this.dom.addEventListener("beforeinput", (event) => {
+      if (this.typesBetweenBlocks(event)) event.preventDefault();
+    });
     spec.parent?.appendChild(this.dom);
+  }
+
+  // Whether the browser is about to put typed text between blocks: at a block-level cursor beside a
+  // table, it aims at an element round it. Wordgard has changed its state by then, and redraws its
+  // own elements; text in a component's would stay, taken for the component's.
+  private typesBetweenBlocks(event: InputEvent) {
+    if (event.inputType != "insertText" || event.defaultPrevented) return false;
+    // An editor nested in this one handles its own.
+    if (event.target != this.contentDOM) return false;
+    const { domDoc, pendingInputEvent } = this.inputState;
+    const from = pendingInputEvent?.domRange?.from;
+    // A handler that flushed leaves a position in the document before.
+    if (from == null || from > domDoc.length) return false;
+    return !domDoc.resolve(from).parent.node.inlineContent;
   }
 
   // A focus return (a menu's, as the app unmounts it with the editor) can come

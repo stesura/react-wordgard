@@ -1,3 +1,7 @@
+## Unreleased
+
+- A key typed at a block-level cursor beside a table (or another shape with an element round its content) no longer leaves a stray letter in that element, nor, where the table ends a component's container, throws and loses the next key.
+
 ## 0.6.3 (2026-12-19)
 
 - `useEditorEffect`'s cleanup may dispatch: one a commit inside the editor's flush runs (a component a store change unmounts) waits for the flush, where it threw "Cannot dispatch new updates during the editor flush phase". It still runs before the effect's next run.

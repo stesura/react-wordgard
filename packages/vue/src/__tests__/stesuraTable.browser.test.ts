@@ -9,6 +9,7 @@ import { Decoration, type Wordgard } from "wordgard/editor";
 import { basicSchema } from "wordgard/schema";
 import { GardState } from "wordgard/state";
 import { CellSelection } from "wordgard/table";
+import { userEvent } from "vitest/browser";
 import { BlockCell, ColSpan, Paragraph, RowSpan, Table, TableRow } from "wordgard/types";
 
 import { drawn, flushKeeps, textIn, typeInto } from "../../../../test/editing.js";
@@ -295,5 +296,57 @@ describe("A Stesura-shaped table, in Vue", () => {
     wg.flush();
     expect(wg.state.doc.textContent({ blockSeparator: "|" })).toContain("inx");
     expect(drawn(wg)).toEqual(fresh(wg));
+  });
+
+  // Chromium and WebKit aim a key at a block-level cursor at the element round the table, where
+  // plain Wordgard redraws what they typed.
+  describe("typing at a block-level cursor", () => {
+    const table = "<table><tbody><tr><td><p>in</p></td></tr></tbody></table>";
+    // `fromEnd`: the cursor's distance to the document's end; null is its start.
+    const cases = [
+      {
+        name: "after a table ending the document",
+        doc: `<p>a</p>${table}`,
+        fromEnd: 0,
+        typed: "a|in|XY",
+      },
+      {
+        name: "before a table starting the document",
+        doc: `${table}<p>a</p>`,
+        fromEnd: null,
+        typed: "XY|in|a",
+      },
+      {
+        name: "after a table ending a cell",
+        doc: `<table><tbody><tr><td><p>out</p>${table}</td></tr></tbody></table>`,
+        fromEnd: 3,
+        typed: "out|in|XY",
+      },
+    ];
+
+    for (const { name, doc, fromEnd, typed } of cases) {
+      for (const held of [false, true]) {
+        it(`draws the text once ${name}${held ? ", two keys in a frame" : ""}`, async () => {
+          const wg = create({ doc });
+          wg.focus();
+          wg.dispatch({
+            selection: { anchor: fromEnd == null ? 0 : wg.state.doc.length - fromEnd },
+          });
+          expect(wg.state.sel.head.parent.node.inlineContent).toBe(false);
+          wg.flush();
+          const frames = held ? vi.spyOn(window, "requestAnimationFrame").mockReturnValue(0) : null;
+          try {
+            await userEvent.keyboard("XY");
+          } finally {
+            frames?.mockRestore();
+          }
+          wg.flush();
+          expect(wg.state.doc.textContent({ blockSeparator: "|" })).toBe(typed);
+          expect(wg.contentDOM.textContent.match(/[XY]/g)).toEqual(["X", "Y"]);
+          expect(flushKeeps(wg)).toBe(true);
+          expect(drawn(wg)).toEqual(fresh(wg));
+        });
+      }
+    }
   });
 });

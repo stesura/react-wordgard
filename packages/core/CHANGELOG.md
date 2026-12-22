@@ -1,3 +1,7 @@
+## Unreleased
+
+- A key typed at a block-level cursor beside a table (or another shape with an element round its content) no longer leaves a stray letter in that element, nor, where the table ends a component's container, throws and loses the next key.
+
 ## 0.6.3 (2026-12-19)
 
 - The editor value's `cleanUp` runs an effect's cleanup now, or after the flush under way, before the effect's next run: both views' `useEditorEffect` use it.
