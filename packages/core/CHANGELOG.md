@@ -1,4 +1,4 @@
-## Unreleased
+## 0.6.4 (2026-12-23)
 
 - An edit in a long document whose blocks are in wrappers (range wrappers around runs of paragraphs) lays out and builds only the wrappers it touches, as it already did for bare blocks: it walked every block again.
 - A key typed at a block-level cursor beside a table (or another shape with an element round its content) no longer leaves a stray letter in that element, nor, where the table ends a component's container, throws and loses the next key.
