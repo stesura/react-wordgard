@@ -2,6 +2,7 @@
 
 - An edit in a long document whose blocks are in wrappers (range wrappers around runs of paragraphs) lays out and builds only the wrappers it touches, as it already did for bare blocks: it walked every block again (`@stesura/wordgard-view`).
 - A key typed at a block-level cursor beside a table (or another shape with an element round its content) no longer leaves a stray letter in that element, nor, where the table ends a component's container, throws and loses the next key.
+- A key typed over a selection across blocks (two table cells, two sections a component draws) no longer throws "DOM is missing a node" nor leaves blocks undrawn: the browser no longer joins the blocks itself, as Wordgard already refuses it for deletions.
 
 ## 0.6.3 (2026-12-19)
 

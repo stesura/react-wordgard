@@ -349,4 +349,47 @@ describe("A Stesura-shaped table, in Vue", () => {
       }
     }
   });
+
+  // The browser would join the blocks itself, taking out elements the components drew; plain
+  // Wordgard redraws its own.
+  describe("typing over a selection across blocks", () => {
+    const cells = (...texts: string[]) =>
+      `<table><tbody><tr>${texts.map((text) => `<td><p>${text}</p></td>`).join("")}</tr></tbody></table>`;
+    const cases = [
+      { name: "two paragraphs", doc: "<p>first</p><p>last</p>" },
+      { name: "two paragraphs in a cell", doc: cells("first</p><p>mid</p><p>last") },
+      { name: "a paragraph and a table's cell", doc: `<p>first</p>${cells("last", "z")}` },
+      { name: "a table's cell and a paragraph", doc: `${cells("a", "first")}<p>last</p><p>z</p>` },
+      { name: "two cells", doc: `${cells("first", "mid", "last")}<p>z</p>` },
+      { name: "two tables", doc: `${cells("a", "first")}${cells("last", "z")}<p>end</p>` },
+    ];
+
+    for (const { name, doc } of cases) {
+      for (const held of [false, true]) {
+        it(`draws what a fresh editor would, over ${name}${held ? ", two keys in a frame" : ""}`, async () => {
+          const wg = create({ doc });
+          wg.focus();
+          const at = (text: string) => {
+            let found = -1;
+            wg.state.doc.iterate(0, wg.state.doc.length, (node, pos) => {
+              if (node.isText && node.param == text) found = pos;
+            });
+            return found;
+          };
+          wg.dispatch({ selection: { anchor: at("first") + 2, head: at("last") + 2 } });
+          wg.flush();
+          const frames = held ? vi.spyOn(window, "requestAnimationFrame").mockReturnValue(0) : null;
+          try {
+            await userEvent.keyboard("XY");
+          } finally {
+            frames?.mockRestore();
+          }
+          wg.flush();
+          expect(wg.state.doc.textContent({ blockSeparator: "|" })).toContain("XY");
+          expect(flushKeeps(wg)).toBe(true);
+          expect(drawn(wg)).toEqual(fresh(wg));
+        });
+      }
+    }
+  });
 });

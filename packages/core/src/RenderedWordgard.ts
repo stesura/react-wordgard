@@ -74,23 +74,28 @@ export class RenderedWordgard
     });
     // On the outer element: after Wordgard's own handler, which is on the content element.
     this.dom.addEventListener("beforeinput", (event) => {
-      if (this.typesBetweenBlocks(event)) event.preventDefault();
+      if (!this.typesAcrossBlocks(event)) return;
+      event.preventDefault();
+      // Drawn now: a key before the frame would bring the range typed over again.
+      this.flush();
     });
     spec.parent?.appendChild(this.dom);
   }
 
-  // Whether the browser is about to put typed text between blocks: at a block-level cursor beside a
-  // table, it aims at an element round it. Wordgard has changed its state by then, and redraws its
-  // own elements; text in a component's would stay, taken for the component's.
-  private typesBetweenBlocks(event: InputEvent) {
+  // Whether the browser is about to type outside one textblock: over a selection across blocks,
+  // which it joins itself, taking out elements the components drew, or at a block-level cursor
+  // beside a table, where it aims at an element round it. Wordgard has changed its state by then,
+  // and redraws its own elements; a component's would stay wrong. Its own rule for deletions.
+  private typesAcrossBlocks(event: InputEvent) {
     if (event.inputType != "insertText" || event.defaultPrevented) return false;
     // An editor nested in this one handles its own.
     if (event.target != this.contentDOM) return false;
     const { domDoc, pendingInputEvent } = this.inputState;
-    const from = pendingInputEvent?.domRange?.from;
+    const range = pendingInputEvent?.domRange;
     // A handler that flushed leaves a position in the document before.
-    if (from == null || from > domDoc.length) return false;
-    return !domDoc.resolve(from).parent.node.inlineContent;
+    if (!range || Math.max(range.from, range.to) > domDoc.length) return false;
+    const { parent } = domDoc.resolve(range.from);
+    return !parent.node.inlineContent || domDoc.resolve(range.to).parent.start != parent.start;
   }
 
   // A focus return (a menu's, as the app unmounts it with the editor) can come
