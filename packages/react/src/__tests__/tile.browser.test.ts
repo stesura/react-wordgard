@@ -1667,7 +1667,7 @@ describe("ReactDocTile", () => {
 
     // An image drawn by a React component with its own hover state, which
     // replaces its node on a double click.
-    it("draws an image as a React widget with state of its own", async () => {
+    it("draws an image as a React widget with state of its own", () => {
       const ImageView = forwardRef<HTMLImageElement, { value: string }>(({ value }, ref) => {
         const wg = useWordgard();
         const pos = useNodePos();
@@ -1680,7 +1680,8 @@ describe("ReactDocTile", () => {
           ref,
           src: value,
           className: hover ? "hover" : undefined,
-          onMouseOver: () => setHover(true),
+          // Committed in the event: React's scheduled commit starves in WebKit on a busy machine.
+          onMouseOver: () => flushSync(() => setHover(true)),
           onMouseOut: () => setHover(false),
           onDoubleClick: grow,
         });
@@ -1699,9 +1700,9 @@ describe("ReactDocTile", () => {
       const image = react.contentDOM.querySelector("img");
       if (!image) throw new Error("No image");
       const tile = docTileOf(react);
-      // React commits a hover later, outside Wordgard's flush.
+      // React commits a hover outside Wordgard's flush.
       image.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-      await vi.waitFor(() => expect(image.className).toBe("hover"));
+      expect(image.className).toBe("hover");
       react.flush();
       expect(docTileOf(react)).toBe(tile);
       edit(react, { changes: { from: 1, insert: [Leaf.text("x")] } });

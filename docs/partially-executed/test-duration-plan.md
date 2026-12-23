@@ -285,3 +285,11 @@ svelte-wordgard and its four `view-svelte*` projects are gone (deprecated on npm
 were the slowest projects and the source of the recurring Firefox session timeouts ("Failed to
 connect to the browser session", `view-svelte (firefox)` "can handle random changes"). The
 timings above include them; re-measure before acting on the open points.
+
+### 2026-12-23: both failures again, under load
+
+`release:prepare` for 0.6.4 failed at 6 workers while another repository's `npm ci` and tests ran:
+the hover test's `vi.waitFor` (WebKit), and "Failed to connect to the browser session" (Firefox,
+30 files never ran). The hover test now commits with `flushSync` in the event and waits for
+nothing. The browsers' `connectTimeout` is 180 s instead of 60 s; that helps a slow start, not a
+hung browser.

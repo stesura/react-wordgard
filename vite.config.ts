@@ -12,6 +12,9 @@ const browser = (): BrowserConfigOptions => ({
   enabled: true,
   provider: playwright(),
   headless: true,
+  // Firefox can take over the default 60 s to open its page while other work loads the machine,
+  // which fails the run and skips its remaining files.
+  connectTimeout: 180_000,
   instances: [{ browser: "chromium" }, { browser: "firefox" }, { browser: "webkit" }],
 });
 
