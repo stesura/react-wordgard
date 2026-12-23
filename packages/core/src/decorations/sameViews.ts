@@ -70,7 +70,7 @@ const noEnds: Ends = { head: 0, tail: 0 };
 // on its tag), and typing changes one text run of a paragraph. A node that
 // keeps its key keeps its cell, so a list whose shape is the same isn't drawn
 // again for it. `after` holds `before`'s first `head` and last `tail` views
-// (iterDeco's unchanged ends, all nodes): only the middle is matched. Writes
+// (iterDeco's kept ends): only the middle is matched. Writes
 // what it keeps into `after`.
 export const keepSame = (
   store: RenderStore,

@@ -106,8 +106,10 @@ at once when something needs layout, `ensureFlushed`). Then:
    wrappers, widgets, hack nodes), walking Wordgard's decorations with `DecoIterator`, the way
    Wordgard's `ContentUpdate` builds tiles. Only what the changes touch is walked again:
    - a plot outside every redrawn range, in the same place, keeps its last layout object;
-   - a *flat* plot (one node view per child: the document, block containers) keeps the views of
-     its unchanged ends and walks the middle only (`unchangedEnds`);
+   - a *flat* plot (one node view per child, alone or in a wrapper around whole blocks: the
+     document, block containers) keeps the views of its unchanged ends and walks the middle only
+     (`unchangedEnds`); a wrapper is kept whole or walked again (`keptEnds`), and the build uses
+     the tile of a kept one again (`wrapperTile`);
    - `keepSame` keeps each old view that draws the same, so React can skip it (for a flat plot,
      in the middle only). A node that keeps its key keeps its *cell*, the place its component
      reads its view from; a node view that changed is handed to its cell, and a list whose keys

@@ -32,13 +32,14 @@ import {
   type NodeView,
   type WidgetChildView,
   type WrapperChildView,
+  wrapsNodes,
 } from "./decorations/childViews.js";
 import { type Layout, iterDeco } from "./decorations/iterDeco.js";
 import { sameNodeView } from "./decorations/sameViews.js";
 import { VOID, uneditable } from "./decorations/shapeParts.js";
-import { pointMapper, redrawn } from "./changes.js";
+import { isKept, pointMapper, redrawn } from "./changes.js";
 import { type CompositionView, type Rendered, browserElt, compositionView } from "./composition.js";
-import { type ReactKeys, addFreshKeys, childViewKeys, mapKeys } from "./reactKeys.js";
+import { type ReactKeys, addFreshKeys, mapKeys } from "./reactKeys.js";
 import {
   type CompositeTile,
   type CompositionInfo,
@@ -134,6 +135,9 @@ const rootOf = (dom: Element) => {
 // tiles, and the tile built for each node view.
 const tileViews = new WeakMap<Tile, NodeView>();
 const viewTiles = new WeakMap<NodeView, Tile>();
+
+// The view the tile of a wrapper holding only nodes was built for.
+const wrapperViews = new WeakMap<Tile, WrapperChildView>();
 
 // For tests: the layout a node's tile was built for.
 export const nodeViewOf = (tile: Tile) => tileViews.get(tile);
@@ -622,12 +626,23 @@ const eltNodeTile = (
 const wrapperTile = (
   view: WrapperChildView,
   dom: ChildNode,
-  key: string,
   { plot, context, pool, pos, kept }: ChildPlace
 ): Tile => {
   const flags = TileFlag.Wrapper | (view.spanning ? TileFlag.Spanning : 0);
   const element = elementOf(dom, "a wrapper");
-  context.rendered.wrappers.set(element, key);
+  context.rendered.wrappers.set(element, view.key);
+  // Holding only nodes, laid out before and outside what the update redraws:
+  // everything in it is as it was, widgets included.
+  const old = element.wgTile;
+  if (
+    old &&
+    wrapperViews.get(old) == view &&
+    isKept(context.changes, pos, pos + old.length) &&
+    !holdsChanged(old, context)
+  ) {
+    if (context.oldWidgets) context.reused.set(old, Reused.Full);
+    return old;
+  }
   const wrapperKept = kept && !!element.wgTile;
   const fill = (tile: CompositeTile, content: ChildCursor, contentKept: boolean) => {
     addChildTiles(tile, view.children, {
@@ -655,6 +670,7 @@ const wrapperTile = (
   fill(tile, content, wrapperKept);
   finish(content, context);
   tile.length = childrenLength(tile);
+  if (wrapsNodes(view)) wrapperViews.set(tile, view);
   return synced(tile);
 };
 
@@ -669,12 +685,7 @@ const addChildTiles = (parent: CompositeTile, views: readonly ChildView[], start
     parent.addChild(tile);
     place.pos += tile.length;
   };
-  // Only text and wrappers record their keys: a list of blocks needs none.
-  let keyed: ReturnType<typeof childViewKeys> | null = null;
-  const keyAt = (i: number) => (keyed ??= childViewKeys(views))[i]?.key ?? "";
-  for (let i = 0; i < views.length; i++) {
-    const view = views[i];
-    if (!view) continue;
+  for (const view of views) {
     if (view.type == "composition" && !context.composition?.node) continue;
     if (view.type == "widget") {
       add(pointWidgetTile(view, place));
@@ -684,7 +695,7 @@ const addChildTiles = (parent: CompositeTile, views: readonly ChildView[], start
       add(widgetNodeTile(view, view.shape, place));
       continue;
     }
-    add(drawnViewTile(view, parent, () => keyAt(i), place));
+    add(drawnViewTile(view, parent, place));
   }
 };
 
@@ -701,7 +712,6 @@ const skippedTile = (view: ChildView, parent: CompositeTile, { kept, cursor }: C
 const drawnViewTile = (
   view: Exclude<ChildView, WidgetChildView>,
   parent: CompositeTile,
-  key: () => string,
   place: ChildPlace
 ): Tile => {
   const { TextTile, WidgetTile } = getTileClasses();
@@ -712,7 +722,7 @@ const drawnViewTile = (
   switch (view.type) {
     case "text":
       if (!(dom instanceof Text)) throw new Error("Expected a text node");
-      context.rendered.texts.set(dom, { key: key(), text: view.text });
+      context.rendered.texts.set(dom, { key: view.key, text: view.text });
       return synced(new TextTile(view.text, dom));
     case "composition":
       if (!context.composition || dom !== context.composition.node)
@@ -721,7 +731,7 @@ const drawnViewTile = (
     case "node":
       return eltNodeTile(view, dom, same, place);
     case "wrapper":
-      return wrapperTile(view, dom, key(), place);
+      return wrapperTile(view, dom, place);
     case "buffer": {
       const side = view.side < 0 ? TileFlag.PointBefore : TileFlag.PointAfter;
       const element = elementOf(dom, "a buffer");

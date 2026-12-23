@@ -19,6 +19,7 @@ import {
   sameMark,
   wrapperBase,
   wrapperView,
+  wrapsNodes,
 } from "./childViews.js";
 import {
   type DecoIterator,
@@ -131,8 +132,9 @@ export type LayoutContext = {
 
 // `offset` is where the plot's content starts in its parent's content (the
 // doc's is 0), so the layouts inside a kept one stay right as it moves. `flat`
-// when each child is a node view of its own, in order, and nothing else: its
-// unchanged ends can then be kept as they are.
+// when each child is a node view of its own, in order, alone or in a wrapper
+// holding only such views, and nothing else: its unchanged ends can then be
+// kept as they are.
 export type Layout = {
   offset: number;
   // The layout pass that wrote it last (LayoutContext.pass).
@@ -153,12 +155,71 @@ type Span = {
 
 const noSpans: readonly Span[] = [];
 
-// Whether views laid out with `head` and `tail` views of a flat layout kept
-// are flat.
-const isFlat = (plot: Plot, views: readonly ChildView[], head: number, tail: number) => {
-  if (plot.isTextblock || plot.isInline || views.length != plot.content.length) return false;
-  for (let i = head; i < views.length - tail; i++) if (views[i]?.type != "node") return false;
-  return true;
+// What an update keeps of a flat layout: so many children at both ends, and the
+// views that draw them.
+type KeptEnds = {
+  readonly head: number;
+  readonly tail: number;
+  readonly headViews: number;
+  readonly tailViews: number;
+};
+
+const noEnds: KeptEnds = { head: 0, tail: 0, headViews: 0, tailViews: 0 };
+
+// How many children a view of a flat layout draws.
+const childCount = (view: ChildView) => (view.type == "wrapper" ? view.children.length : 1);
+
+// The views that draw a flat layout's first `head` children and last `tail`,
+// whole. A wrapper first in the tail is laid out again: the child before it may
+// start in the changes, in a new wrapper equal to it, which then takes it in
+// (openWrapper). The child after the head starts before them, in the wrappers
+// it had.
+const keptEnds = (
+  views: readonly ChildView[],
+  { head, tail }: { head: number; tail: number }
+): KeptEnds => {
+  const whole = (limit: number, viewAt: (i: number) => ChildView | undefined) => {
+    let count = 0;
+    let children = 0;
+    for (let view = viewAt(0); view; view = viewAt(++count)) {
+      const next = children + childCount(view);
+      if (next > limit) break;
+      children = next;
+    }
+    return { count, children };
+  };
+  const first = whole(head, (i) => views[i]);
+  const last = whole(tail, (i) => views[views.length - 1 - i]);
+  const beside = last.count ? views[views.length - last.count] : undefined;
+  const redone = beside?.type == "wrapper" ? beside : null;
+  return {
+    head: first.children,
+    tail: last.children - (redone ? childCount(redone) : 0),
+    headViews: first.count,
+    tailViews: last.count - (redone ? 1 : 0),
+  };
+};
+
+// Whether views laid out with a flat layout's `ends` kept are flat.
+const isFlat = (plot: Plot, views: readonly ChildView[], ends: KeptEnds) => {
+  if (plot.isTextblock || plot.isInline) return false;
+  let count = ends.head + ends.tail;
+  for (const view of views.slice(ends.headViews, views.length - ends.tailViews)) {
+    if (view.type != "node" && !wrapsNodes(view)) return false;
+    count += childCount(view);
+  }
+  return count == plot.content.length;
+};
+
+// The spans of a flat layout's kept ends, up to `head` and from `tail` (offsets
+// in the old content), the last ones moved by `delta`.
+const keptSpans = (spans: readonly Span[], head: number, tail: number, delta: number) => {
+  const kept: Span[] = [];
+  for (const span of spans)
+    if (span.offset < head) kept.push(span);
+    else if (span.offset >= tail)
+      kept.push(delta ? { ...span, offset: span.offset + delta } : span);
+  return kept;
 };
 
 // Where a plot's parent's content starts, now and in the old document (null
@@ -460,10 +521,11 @@ export const iterDeco = (
   if (!nodeKeys) throw new Error(`No keys for ${plot.name}`);
   const here = !!old && !!changes && fromHere(changes, oldStart, start);
   // A flat plot's unchanged ends keep their views; the walk covers the rest.
-  const { head, tail } =
+  const ends =
     here && old.flat && oldStart !== null && !context.composing.has(plot)
-      ? unchangedEnds(changes, oldPlot, oldStart, plot)
-      : { head: 0, tail: 0 };
+      ? keptEnds(old.views, unchangedEnds(changes, oldPlot, oldStart, plot))
+      : noEnds;
+  const { head, tail, headViews, tailViews } = ends;
   const { content } = plot;
   const middle = content.length - tail;
   const from = start + sizeOf(content, 0, head);
@@ -472,18 +534,21 @@ export const iterDeco = (
   let pointKeysAt: ReturnType<typeof pointKeys> | null = null;
   const { composition } = context;
   const composing = composition?.plot == plot ? composition : null;
+  const delta = plot.contentLength - oldPlot.contentLength;
+  const endSpans =
+    old && (head || tail) ? keptSpans(old.spans, from - start, to - start - delta, delta) : noSpans;
   const keys = spanKeys(
     context,
     { old, oldStart, start },
     composing
       ? [...composing.layout.wrappers.map((wrapper) => wrapper.key), composing.rendered?.key]
-      : []
+      : endSpans.map((span) => span.key)
   );
   const walk: Walk = {
     context,
     start,
     fresh,
-    views: old && head ? old.views.slice(0, head) : [],
+    views: old && headViews ? old.views.slice(0, headViews) : [],
     plots: [],
     nodeView: (node, shape, pos) => {
       const key = nodeKeys[indexAt.get(pos) ?? -1];
@@ -503,19 +568,22 @@ export const iterDeco = (
   for (const { view, plot, pos, fresh } of walk.plots)
     view.children = iterDeco(context, plot, pos + 1, { start, oldStart, fresh });
   if (old && tail) {
-    views.push(...old.views.slice(old.views.length - tail));
+    views.push(...old.views.slice(old.views.length - tailViews));
     moveLayouts(context, content.slice(middle), to, start);
   }
   if ((plot.isTextblock || plot.isInline) && needsTrailingHack(views) !== false)
     views.push({ type: "trailingHack" });
   // From this place only: two copies of a plot mustn't share view objects.
-  const laid = old && here ? keepSame(context.store, old.views, views, { head, tail }) : views;
+  const laid =
+    old && here
+      ? keepSame(context.store, old.views, views, { head: headViews, tail: tailViews })
+      : views;
   context.layouts.set(plot, {
     offset: start - parent.start,
     pass: context.pass,
     views: laid,
-    flat: isFlat(plot, laid, head, tail),
-    spans: keys.spans,
+    flat: isFlat(plot, laid, ends),
+    spans: endSpans.length ? [...endSpans, ...keys.spans] : keys.spans,
   });
   return laid;
 };

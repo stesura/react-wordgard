@@ -96,3 +96,7 @@ export const wrapperBase = ({ elt, mark }: { elt: DecoElt; mark?: Mark | undefin
 
 export const sameMark = (a: Mark | undefined, b: Mark | undefined) =>
   a == b || (!!a && !!b && a.eq(b));
+
+// Whether a view is a wrapper holding nothing but node views.
+export const wrapsNodes = (view: ChildView): view is WrapperChildView =>
+  view.type == "wrapper" && view.children.every((child) => child.type == "node");
