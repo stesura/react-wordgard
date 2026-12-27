@@ -1,3 +1,7 @@
+## Unreleased
+
+- `staticCopy` keeps the ids inside an `<svg>`, each copy's its own, renamed with everything in it that names them (its `<style>`, `url(#…)`, `href`, ARIA references): a diagram styled by its id (Mermaid's) drew as black boxes in a copy.
+
 ## 0.6.4 (2026-12-23)
 
 - An edit in a long document whose blocks are in wrappers (range wrappers around runs of paragraphs) lays out and builds only the wrappers it touches, as it already did for bare blocks: it walked every block again.
