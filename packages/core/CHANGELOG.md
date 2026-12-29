@@ -1,4 +1,4 @@
-## Unreleased
+## 0.7.0 (2026-12-29)
 
 No changes of its own: released with the other packages.
 
