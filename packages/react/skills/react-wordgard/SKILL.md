@@ -518,7 +518,10 @@ from handlers and effects.
 
 - Only a React shape reads the context. A node Wordgard draws gets its element's props from
   `<NodeRootProps node={nodeProps.node} className style attributes>` in the wrapper (kept mounted:
-  rendering it conditionally remounts the node). Text can't be wrapped.
+  rendering it conditionally remounts the node). Several wrappers' are merged, classes joined; where
+  two give the same attribute or style property, the outer one's (higher precedence) wins, an
+  `undefined` one not counting. Don't mix a shorthand and its longhand across wrappers (`padding`,
+  `paddingTop`): precedence doesn't settle them. Text can't be wrapped.
 - `nodeWrapper((type) => boolean, component)` wraps every type the function picks (a fallback for
   a host's block types), asked once per type; define the function at module level.
 - Put the wrappers in the configuration once: a reconfiguration that changes them draws the whole

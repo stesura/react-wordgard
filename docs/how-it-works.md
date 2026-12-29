@@ -387,7 +387,8 @@ not by falling through, which would let them win over the component's: `Decorati
 `NodeContent` at the root) draws them under the component's own, as React's props, and a root
 drawn by hand binds `useDecorationAttrs()`. A wrapper
 draws what it wraps as `WrappedNode`, a node wrapper too (its root, so its attributes fall through
-to the node's root element: no `NodeRootProps`). Refs are set from directive hooks inside the
+to the node's root element, an outer wrapper's over an inner one's: no `NodeRootProps`, whose merge
+gives the same winner, but skips undefined values, which Vue lets erase). Refs are set from directive hooks inside the
 patch: Vue sets template refs in a post-flush job, too late for the build.
 
 **Vue internals it relies on**, to re-check at every Vue update (the peer is `~3.5.45`):

@@ -1,3 +1,15 @@
+## Unreleased
+
+### Breaking changes
+
+When several node wrappers give a node Wordgard draws the same attribute or style property (`NodeRootProps`), the outer one's (highest precedence) now wins, as in vue-wordgard: it was the inner one's.
+
+Their classes are joined the inner wrapper's first.
+
+### Bug fixes
+
+An `undefined` style property in `NodeRootProps` no longer erases the node's own, nor another wrapper's.
+
 ## 0.6.5 (2026-12-27)
 
 - `staticCopy` (`@stesura/wordgard-view`) keeps the ids inside an `<svg>`, each copy's its own, renamed with everything in it that names them (its `<style>`, `url(#…)`, `href`, ARIA references): a diagram styled by its id (Mermaid's) drew as black boxes in a copy.

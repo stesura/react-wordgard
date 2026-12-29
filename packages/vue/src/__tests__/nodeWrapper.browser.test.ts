@@ -6,6 +6,7 @@ import {
   type Ref,
   computed,
   defineComponent,
+  h,
   inject,
   nextTick,
   onMounted,
@@ -85,6 +86,36 @@ const RootLead = defineComponent({
       :data-lead="lead ?? undefined"
     />`,
 });
+
+// Two wrappers giving the same attribute and style property, and one of their own each. Stateful
+// components: a functional one passes on only the outer's class, style and listeners.
+const sided = (name: string, style: string | { paddingTop: string }) =>
+  nodeWrapper(
+    Blockquote,
+    defineComponent({
+      props: ["nodeProps"],
+      setup: () => () =>
+        h(WrappedNode, { class: name, style, "data-side": name, [`data-${name}`]: "" }),
+    })
+  );
+const A = sided("a", { paddingTop: "1px" });
+const B = sided("b", { paddingTop: "2px" });
+const { high } = GardState.prec;
+const padding: Record<string, string> = { a: "1px", b: "2px" };
+const sidedConfig = (wrappers: GardState.Extension, own = "padding-top: 9px") => [
+  basicSchema(),
+  blockquote(),
+  Decoration.Tag.attribute(Blockquote, "style", own),
+  wrappers,
+];
+
+// The same two components in every row: only the precedence or the order moves.
+const clashes = [
+  { name: "a higher precedence over the order", wrappers: [A, high(B)], winner: "b" },
+  { name: "a higher precedence, first too", wrappers: [high(A), B], winner: "a" },
+  { name: "at equal precedence, the first", wrappers: [A, B], winner: "a" },
+  { name: "at equal precedence, the first, swapped", wrappers: [B, A], winner: "b" },
+];
 
 const Quote = defineComponent({
   props: ["nodeProps"],
@@ -335,6 +366,32 @@ describe("Node wrappers", () => {
     // But for that empty style, as a fresh build draws it.
     const now = drawn(wg);
     expect({ ...now, html: now.html.replace(' style=""', "") }).toEqual(fresh(wg));
+  });
+
+  it.each(clashes)("clash on a drawn node, the outer winning: $name", ({ wrappers, winner }) => {
+    const wg = create({ config: sidedConfig(wrappers) });
+    const quote = wg.contentDOM.querySelector("blockquote");
+    expect(quote?.getAttribute("data-side")).toBe(winner);
+    expect(quote?.style.paddingTop).toBe(padding[winner]);
+    // What doesn't clash is still combined.
+    expect(quote?.hasAttribute("data-a")).toBe(true);
+    expect(quote?.hasAttribute("data-b")).toBe(true);
+    expect([...(quote?.classList ?? [])].sort()).toEqual(["a", "b"]);
+    expect(drawn(wg)).toEqual(fresh(wg));
+  });
+
+  // A documented limit of Vue's fallthrough: `padding-top` and `paddingTop` are two keys, set in
+  // the order they first came, so the outer's loses where the node's own style has its spelling.
+  // Fails if a Vue update lifts it.
+  it.each([
+    { own: "padding-top: 9px", shown: "2px" },
+    { own: "margin-left: 9px", shown: "1px" },
+  ])("clash on a style spelled two ways, over the node's own $own", ({ own, shown }) => {
+    const wrappers = [sided("a", "padding-top: 1px"), sided("b", { paddingTop: "2px" })];
+    const wg = create({ config: sidedConfig(wrappers, own) });
+    const quote = wg.contentDOM.querySelector("blockquote");
+    expect(quote?.getAttribute("data-side")).toBe("a");
+    expect(quote?.style.paddingTop).toBe(shown);
   });
 
   it("keep a drawn node's own class and style when they drop theirs", async () => {

@@ -1,3 +1,7 @@
+## Unreleased
+
+No changes of its own: released with the other packages. Its documentation now says which node wrapper's attributes win (the outer one's), and the limits.
+
 ## 0.6.5 (2026-12-27)
 
 - `staticCopy` (`@stesura/wordgard-view`) keeps the ids inside an `<svg>`, each copy's its own, renamed with everything in it that names them (its `<style>`, `url(#…)`, `href`, ARIA references): a diagram styled by its id (Mermaid's) drew as black boxes in a copy.

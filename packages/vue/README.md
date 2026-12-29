@@ -305,7 +305,20 @@ which a server can import, and the Vue decorations in a client module adding dec
 its root is `<WrappedNode />`, the node's drawing, and the attributes you give it fall through to
 the node's root element. It hands the node's Vue shape data through `provide`, and re-renders from
 its own state without drawing the node again. Changing the wrappers in the configuration draws the
-whole document again.
+whole document again. The attributes reach the root a Vue shape draws too.
+
+When several wrappers of one node give attributes, the classes are joined and the rest combined;
+where two give the same attribute or style property, the outer one's (higher precedence; at equal
+precedence, the first in the configuration) wins, through Vue's fallthrough. So:
+
+- A wrapper's component is a stateful one (`<script setup>`, or `defineComponent` with a `nodeProps`
+  prop) with `inheritAttrs` left on: a functional component without `props` passes on only the
+  outer's class, style and listeners.
+- Give styles as objects, in every wrapper: Vue takes `"padding-top: 1px"` and
+  `{ paddingTop: "2px" }` for two properties, and the outer one may lose. The same goes for a
+  shorthand and its longhand (`padding`, `paddingTop`): give the same one in every wrapper.
+- Leave out what you don't give: an outer attribute or style property set to `undefined` erases the
+  inner's, and the node's own.
 
 Inside a decoration's component: `useNodePos()` (a function giving its position, for handlers and
 effects), `useIsNodeSelected()` (a `ref`), `useSelectNode(select, deselect?)`,

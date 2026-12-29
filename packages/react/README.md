@@ -501,7 +501,7 @@ const config = [Decoration.Tag.shape(Image, ImageShape), Decoration.Tag.wrapper(
 `nodeWrapper(NodeType, component)`: its component renders no element, and `children` is the
 node's drawing, to render as it is. It hands the shape data through a context, and re-renders from
 its own state or a store without drawing the node again. Several on one type nest, the one with the
-highest precedence outermost.
+highest precedence outermost (at equal precedence, the first in the configuration).
 
 ```tsx
 import { createContext, useContext, useSyncExternalStore } from "react";
@@ -569,6 +569,12 @@ function Lead({ nodeProps: { node }, children }: NodeWrapperComponentProps) {
   );
 }
 ```
+
+When several wrappers give a node props, the classes are joined and the rest combined; where two
+give the same attribute or style property, the outer one's (higher precedence) wins. An
+`undefined` value doesn't count as given. Style properties are compared by name: a shorthand in one
+wrapper and its longhand in another (`padding`, `paddingTop`) don't resolve by precedence, so give
+the same one in both.
 
 A React shape ignores them: it draws its own root, from its own context.
 
@@ -829,7 +835,8 @@ type NodeRootProps = (props: {
 
 In a node wrapper, around its `children`: props for the element of the node it wraps, when
 Wordgard draws that node: the outermost element of its decorated shape, a `Decoration.Tag.wrapper`'s
-when one wraps it (a React wrapper takes none). Several wrappers on one node merge theirs, the inner ones' winning.
+when one wraps it (a React wrapper takes none). Several wrappers on one node merge theirs, the outer
+ones' (higher precedence) winning, classes joined.
 
 #### `createMarkShape`
 

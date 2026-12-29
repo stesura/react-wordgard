@@ -1,6 +1,7 @@
 // Not in react-wordgard, where a wrapper draws what it wraps as `children`. Here it's a component
 // whose root is the wrapped drawing: no slot's fragment, so no anchors, and the attributes given
-// to it fall through to the wrapped element (a node wrapper's for the node's root).
+// to it fall through to the wrapped element (a node wrapper's for the node's root; of several, the
+// outer one's win, as Vue merges fallthrough attributes over a root's own).
 import { defineComponent, inject } from "vue";
 
 import { WrappedKey } from "../contexts/ContentContext.js";

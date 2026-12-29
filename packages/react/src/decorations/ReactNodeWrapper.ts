@@ -36,9 +36,11 @@ export const nodeWrappers = defined.facet;
  * is. It hands the node's shape data through a context (attributes, styles, chrome), and
  * re-renders from its own state without redrawing the node; around a node Wordgard draws, it gives
  * the node's element props with `NodeRootProps`. Several on one type nest, the one with the highest
- * precedence outermost. Text can't be wrapped. Changing the wrappers (a reconfiguration, or a new
- * `select` function) draws the whole document again, so data that changes goes through the
- * component's state or a store, not the configuration.
+ * precedence outermost (at equal precedence, the first in the configuration), and where two give
+ * the element the same attribute or style property, the outer one's wins. Text can't be wrapped.
+ * Changing the wrappers (a reconfiguration, or a new `select` function) draws the whole document
+ * again, so data that changes goes through the component's state or a store, not the
+ * configuration.
  */
 export const nodeWrapper: (
   // As Wordgard's Decoration.Tag functions: the type's parameter doesn't matter here.

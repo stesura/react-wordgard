@@ -20,7 +20,7 @@ import { drawnRoot } from "@stesura/wordgard-view";
 export type NodeRootPropsValue = {
   /** Joined with the node's own. */
   readonly className?: string;
-  /** Merged over the node's own, its keys winning. */
+  /** Merged over the node's own, its keys winning; an undefined one is left out. */
   readonly style?: CSSProperties;
   /** HTML attributes, over the node's own; an undefined one is left out. */
   readonly attributes?: Readonly<Record<string, string | number | undefined>>;
@@ -33,11 +33,19 @@ type Scoped = { readonly type: Node.Type; readonly props: NodeRootPropsValue };
 
 export const NodeRootPropsContext = createContext<Scoped | null>(null);
 
+// `outer`'s keys over `inner`'s, an undefined one not counting as given.
+const over = <T extends object>(outer: T | undefined, inner: T | undefined): T | undefined => {
+  if (!outer || !inner) return outer ?? inner;
+  const merged = { ...inner };
+  // Left out, not set to undefined: React would empty that part of a shorthand the inner gives.
+  for (const key in outer) if (outer[key] !== undefined) merged[key] = outer[key];
+  return merged;
+};
+
 const merge = (outer: NodeRootPropsValue, inner: NodeRootPropsValue): NodeRootPropsValue => ({
-  className: [outer.className, inner.className].filter(Boolean).join(" ") || undefined,
-  style: outer.style || inner.style ? { ...outer.style, ...inner.style } : undefined,
-  attributes:
-    outer.attributes || inner.attributes ? { ...outer.attributes, ...inner.attributes } : undefined,
+  className: [inner.className, outer.className].filter(Boolean).join(" ") || undefined,
+  style: over(outer.style, inner.style),
+  attributes: over(outer.attributes, inner.attributes),
 });
 
 /**
@@ -46,8 +54,8 @@ const merge = (outer: NodeRootPropsValue, inner: NodeRootPropsValue): NodeRootPr
  * shape, a `Decoration.Tag.wrapper`'s when one wraps it. Around a React wrapper (`createWrapper`)
  * they go nowhere. A React shape draws its own root and
  * doesn't read them: hand it data through a context of your own. Several wrappers on one node
- * merge theirs, the inner ones' winning. Keep it mounted, with no props when there's nothing to
- * give: rendering it conditionally remounts the node.
+ * merge theirs, the outer ones' (higher precedence) winning, classes joined. Keep it mounted, with
+ * no props when there's nothing to give: rendering it conditionally remounts the node.
  */
 export const NodeRootProps = ({
   node,
@@ -110,7 +118,7 @@ export const DrawnRoot = ({ node, tagName, attrs, elementRef, children }: DrawnR
       ...own,
       ...extra,
       className,
-      ...(styled && { style: { ...cssToStyle(css), ...given?.style } }),
+      ...(styled && { style: over(given?.style, cssToStyle(css)) }),
       ref,
       suppressContentEditableWarning: true,
     },

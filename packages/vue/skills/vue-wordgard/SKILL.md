@@ -331,6 +331,19 @@ state without drawing the node again. Several on one type nest, the highest prec
 `nodeWrapper((type) => boolean, component)` wraps every type the function picks, defined at module
 level. Put the wrappers in the configuration once: changing them draws the whole document again.
 
+When several wrappers of one node give attributes, the classes are joined and the rest combined;
+where two give the same attribute or style property, the outer one's (higher precedence; at equal
+precedence, the first in the configuration) wins, through Vue's fallthrough. So:
+
+- A wrapper's component is a stateful one (`<script setup>`, or `defineComponent` with a `nodeProps`
+  prop) with `inheritAttrs` left on: a functional component without `props` passes on only the
+  outer's class, style and listeners.
+- Give styles as objects, in every wrapper: Vue takes `"padding-top: 1px"` and
+  `{ paddingTop: "2px" }` for two properties, and the outer one may lose. The same goes for a
+  shorthand and its longhand (`padding`, `paddingTop`): give the same one in every wrapper.
+- Leave out what you don't give: an outer attribute or style property set to `undefined` erases the
+  inner's, and the node's own.
+
 ### Changing a node without remounting it
 
 A component keeps its state while its node changes in place or moves within its parent; it

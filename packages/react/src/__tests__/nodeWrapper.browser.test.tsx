@@ -68,6 +68,47 @@ const RootLead = ({ nodeProps, children }: NodeWrapperComponentProps) => {
   );
 };
 
+// Two wrappers giving the same attribute and style property, and one of their own each.
+type Side = { side?: string; paddingTop?: string };
+const setSides = new Map<string, (next: Side) => void>();
+const sided = (name: string, first: Side) => {
+  const Sided = ({ nodeProps, children }: NodeWrapperComponentProps) => {
+    const [{ side, paddingTop }, setSide] = useState(first);
+    useLayoutEffect(() => {
+      setSides.set(name, (next) => flushSync(() => setSide(next)));
+    }, []);
+    return (
+      <NodeRootProps
+        node={nodeProps.node}
+        className={name}
+        style={{ paddingTop }}
+        attributes={{ "data-side": side, [`data-${name}`]: "" }}
+      >
+        {children}
+      </NodeRootProps>
+    );
+  };
+  return nodeWrapper(Blockquote, Sided);
+};
+const A = sided("a", { side: "a", paddingTop: "1px" });
+const B = sided("b", { side: "b", paddingTop: "2px" });
+const { high } = GardState.prec;
+const padding: Record<string, string> = { a: "1px", b: "2px" };
+const sidedConfig = (wrappers: GardState.Extension, own = "padding-top: 9px") => [
+  basicSchema(),
+  blockquote(),
+  Decoration.Tag.attribute(Blockquote, "style", own),
+  wrappers,
+];
+
+// The same two components in every row: only the precedence or the order moves.
+const clashes = [
+  { name: "a higher precedence over the order", wrappers: [A, high(B)], winner: "b" },
+  { name: "a higher precedence, first too", wrappers: [high(A), B], winner: "a" },
+  { name: "at equal precedence, the first", wrappers: [A, B], winner: "a" },
+  { name: "at equal precedence, the first, swapped", wrappers: [B, A], winner: "b" },
+];
+
 const Quote = ({ children }: ShapeComponentProps) => {
   const lead = useContext(Lead);
   return <DecorationRoot data-lead={lead ?? undefined}>{children}</DecorationRoot>;
@@ -338,6 +379,42 @@ describe("Node wrappers", () => {
       expect(quote?.style.marginLeft).toBe("2px");
       expect(wg.contentDOM.querySelector("blockquote")).toBe(quote);
     }
+  });
+
+  it.each(clashes)("clash on a drawn node, the outer winning: $name", ({ wrappers, winner }) => {
+    const wg = create({ config: sidedConfig(wrappers) });
+    const quote = wg.contentDOM.querySelector("blockquote");
+    expect(quote?.getAttribute("data-side")).toBe(winner);
+    expect(quote?.style.paddingTop).toBe(padding[winner]);
+    // What doesn't clash is still combined.
+    expect(quote?.hasAttribute("data-a")).toBe(true);
+    expect(quote?.hasAttribute("data-b")).toBe(true);
+    expect([...(quote?.classList ?? [])].sort()).toEqual(["a", "b"]);
+    expect(drawn(wg)).toEqual(fresh(wg));
+  });
+
+  it("clash again when the outer changes on its own, what it gives as undefined not counting", async () => {
+    const wg = create({ config: sidedConfig([A, B]) });
+    const quote = wg.contentDOM.querySelector("blockquote");
+    const shows = async (side: string | null, paddingTop: string) => {
+      expect(quote?.getAttribute("data-side")).toBe(side);
+      expect(quote?.style.paddingTop).toBe(paddingTop);
+      await Promise.resolve();
+      expect(flushKeeps(wg)).toBe(true);
+    };
+    setSides.get("a")?.({ side: "outer", paddingTop: "3px" });
+    await shows("outer", "3px");
+    setSides.get("a")?.({});
+    await shows("b", "2px");
+    // Neither gives any: the node's own.
+    setSides.get("b")?.({});
+    await shows(null, "9px");
+    expect(wg.contentDOM.querySelector("blockquote")).toBe(quote);
+  });
+
+  it("leave the node's own shorthand whole where they give an undefined longhand", () => {
+    const wg = create({ config: sidedConfig(sided("a", {}), "padding: 9px") });
+    expect(wg.contentDOM.querySelector("blockquote")?.style.padding).toBe("9px");
   });
 
   // An edit gives the node a new object: a value holding it made React search everything below

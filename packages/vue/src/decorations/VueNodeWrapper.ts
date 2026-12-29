@@ -25,8 +25,9 @@ export const vueNodeWrappers = defined.facet;
  * rendering no element of its own: its root is a `WrappedNode`, the node's drawing, whose
  * attributes fall through to the node's root element. It hands the node's shape data through
  * `provide`, and re-renders from its own state without redrawing the node's content. Several on one
- * type nest, the one with the highest precedence outermost. Text can't be wrapped. Changing the
- * wrappers draws the whole document again.
+ * type nest, the one with the highest precedence outermost (at equal precedence, the first in the
+ * configuration), and where two give the same attribute or style property, the outer one's wins.
+ * Text can't be wrapped. Changing the wrappers draws the whole document again.
  */
 export const nodeWrapper: (
   // As Wordgard's Decoration.Tag functions: the type's parameter doesn't matter here.
