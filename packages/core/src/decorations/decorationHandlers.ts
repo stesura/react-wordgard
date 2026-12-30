@@ -30,11 +30,21 @@ const someAround = (node: Node | null, says: (handlers: DecorationHandlers) => b
   return false;
 };
 
-// Whether a decoration around the event's target stops it (useStopEvent).
+// Where the event is for the editor asking, whose content element listens (`currentTarget`): the
+// element holding the editor nested in it that the target is in, else the target.
+const targetInAsker = ({ target, currentTarget }: Event): Node | null => {
+  if (!(target instanceof Node)) return null;
+  let found: Node | null = target;
+  if (!(currentTarget instanceof Element) || !currentTarget.contains(target)) return found;
+  for (let cur: Node | null = target; cur && cur != currentTarget; cur = cur.parentNode)
+    if (cur.wgTile?.isDoc) found = cur.parentNode;
+  return found;
+};
+
+// Whether a decoration around the event's target stops it (useStopEvent). An event in an editor
+// nested in a decoration is asked about by both: by each of its own decorations.
 export const stopsEvent = (event: Event) =>
-  someAround(event.target instanceof Node ? event.target : null, ({ stopEvent }) =>
-    [...stopEvent].some((stop) => stop(event))
-  );
+  someAround(targetInAsker(event), ({ stopEvent }) => [...stopEvent].some((stop) => stop(event)));
 
 // Whether a decoration around the record's target claims it (useIgnoreMutation).
 export const ignoresMutation = (record: MutationRecord) =>

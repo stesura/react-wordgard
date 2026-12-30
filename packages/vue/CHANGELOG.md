@@ -1,3 +1,7 @@
+## Unreleased
+
+- `useStopEvent` in a decoration holding another editor (a text box's): the editor around it no longer handles an event the inner one leaves its default. A press on text selected in the inner editor gave the focus to the outer one (`@stesura/wordgard-view`).
+
 ## 0.7.0 (2026-12-29)
 
 No changes of its own: released with the other packages. Its documentation now says which node wrapper's attributes win (the outer one's), and the limits.

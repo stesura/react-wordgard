@@ -147,6 +147,16 @@ const MentionShape = createShape(function MentionShape({ nodeProps: { node } }) 
   return <DecorationRoot>@{node.isLeaf ? String(node.param) : ""}</DecorationRoot>;
 });
 
+// A text box's: an atom holding another editor, whose events are all its own.
+const HostShape = createShape(function HostShape() {
+  useStopEvent(() => true);
+  return (
+    <DecorationRoot>
+      <span className="host" />
+    </DecorationRoot>
+  );
+});
+
 const stopConfig: GardState.Extension = [
   GardState.schemaElement.of(Mention),
   GardState.prec.highest(Decoration.Tag.shape(Blockquote, StopQuote)),
@@ -334,6 +344,33 @@ describe("React decoration hooks", () => {
     await Promise.resolve();
     inner.flush();
     expect(textIn(inner, "p").data).toBe("z");
+  });
+
+  // A press on text selected in a text box's editor, which leaves its default to a drag, gave the
+  // focus to the editor around it.
+  it("stop an event in an editor nested in a decoration for the editor around it, not for that one", () => {
+    const pressed: string[] = [];
+    const recorder = (name: string) =>
+      Wordgard.domEventHandler("mousedown", () => void pressed.push(name));
+    const hosting = [
+      GardState.schemaElement.of(Mention),
+      Decoration.Tag.shape(Mention, HostShape),
+      recorder("outer"),
+    ];
+    const outer = create(hosting, '<p>a<span class="mention">b</span></p>');
+    const inner = Wordgard.create({
+      doc: "<p>in</p>",
+      config: [basicSchema(), recorder("inner")],
+      parent: outer.contentDOM.querySelector(".host") ?? undefined,
+    });
+    handled.length = 0;
+    // The middle button: a press the inner editor leaves its default, as one on selected text.
+    const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 1 });
+    fire(inner.contentDOM.querySelector("p"), press);
+    expect(press.defaultPrevented).toBe(false);
+    expect(pressed).toEqual(["inner"]);
+    fire(outer.contentDOM.querySelector("p"), mousedown());
+    expect(pressed).toEqual(["inner", "outer"]);
   });
 
   it("keep listening after the state is reconfigured", () => {
