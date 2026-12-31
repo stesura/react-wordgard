@@ -74,10 +74,17 @@ const addText = (views: ChildView[], text: string, spanKey: SpanKey) => {
   else views.push({ type: "text", text, key: spanKey("text", null) });
 };
 
+// An element saying it takes no room on the line (a comment's boundary, a bookmark's).
+const ZERO_WIDTH = "data-zero-width";
+
+const isZeroWidth = ({ attrs }: DecoElt) =>
+  attrs.some((name, i) => i % 2 == 0 && name == ZERO_WIDTH);
+
 // ensureHackNode: a textblock or inline plot needs a trailing <br> when it ends,
-// looking inside wrappers and past widgets out of the flow, in nothing or in a
-// <br>. Undefined when `views` holds nothing to decide on. Unlike Wordgard, a
-// widget rendering a <br> counts as content: its DOM doesn't exist yet.
+// looking inside wrappers and past widgets out of the flow and leaves of no
+// width, in nothing or in a <br>. Undefined when `views` holds nothing to decide
+// on. Unlike Wordgard, a widget rendering a <br> counts as content: its DOM
+// doesn't exist yet.
 const needsTrailingHack = (views: readonly ChildView[]): boolean | undefined => {
   for (let i = views.length - 1; i >= 0; i--) {
     const view = views[i];
@@ -93,7 +100,10 @@ const needsTrailingHack = (views: readonly ChildView[]): boolean | undefined => 
         if (shape.type.inFlow) return false;
         continue;
       }
-      if (!children) return shape.tagName.toLowerCase() == "br";
+      if (!children) {
+        if (isZeroWidth(shape)) continue;
+        return shape.tagName.toLowerCase() == "br";
+      }
       // Structure around a plot's content is skipped, so the plot decides only
       // when the hole is a direct child (its content, an inline plot's, ends in
       // a buffer); otherwise the scan goes on before it.

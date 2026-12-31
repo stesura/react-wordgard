@@ -1,3 +1,7 @@
+## Unreleased
+
+- A textblock holding only leaves drawn with `data-zero-width` (a comment's boundaries) keeps its line's height, and a line break followed by them its last line: they no longer count as content for the trailing `<br>`.
+
 ## 0.7.1 (2026-12-31)
 
 - `useStopEvent` in a decoration holding another editor (a text box's): the editor around it no longer handles an event the inner one leaves its default. A press on text selected in the inner editor gave the focus to the outer one.

@@ -1,7 +1,7 @@
 // Adapted from react-wordgard's helpers.browser.test.ts for Vue: isTrailingBreak and staticCopy (the
 // core's) over what Vue drew, and useMergedDOMRefs.
 import { defineComponent, h, shallowRef } from "vue";
-import { Elt, Mark } from "wordgard/doc";
+import { Elt, Leaf, Mark } from "wordgard/doc";
 import { Decoration, type Wordgard } from "wordgard/editor";
 import { basicSchema, blockquote, horizontalRule, lineBreak } from "wordgard/schema";
 import { GardSelection, GardState } from "wordgard/state";
@@ -21,6 +21,14 @@ const BlockId = Mark.Type.define<string>("BlockId", {
   shape: { attribute: "id", value: 0 },
 });
 
+// A leaf of no width, as Stesura's comment boundaries.
+const Gap = Leaf.define("Gap", {
+  inline: true,
+  selectable: false,
+  shape: { element: "span", attributes: { class: "gap", "data-zero-width": "" } },
+  parseRules: [{ selector: "span.gap" }],
+});
+
 const editors: Wordgard[] = [];
 afterEach(() => {
   for (const wg of editors.splice(0)) wg.dom.remove();
@@ -36,6 +44,7 @@ const create = (doc: string, config: GardState.Extension = []) => {
       lineBreak(),
       horizontalRule(),
       GardState.schemaElement.of(BlockId),
+      GardState.schemaElement.of(Gap),
       config,
     ],
     parent,
@@ -53,6 +62,15 @@ describe("isTrailingBreak", () => {
     expect([...(empty?.querySelectorAll("br") ?? [])].map(isTrailingBreak)).toEqual([true]);
     expect(breaks.map(isTrailingBreak)).toEqual([false, true]);
     expect(breaks.map((br) => isTrailingBreak(br.cloneNode()))).toEqual([false, false]);
+  });
+
+  it("goes after leaves of no width too, where nothing else is on the line", () => {
+    const gap = '<span class="gap"></span>';
+    const wg = create(`<p>${gap}${gap}</p><p>a<br>${gap}</p><p>a${gap}</p><p>${gap}a</p>`);
+    const breaks = [...wg.contentDOM.querySelectorAll("p")].map((p) =>
+      [...p.querySelectorAll("br")].map(isTrailingBreak)
+    );
+    expect(breaks).toEqual([[true], [false, true], [], []]);
   });
 });
 
