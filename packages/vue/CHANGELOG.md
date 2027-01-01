@@ -1,3 +1,7 @@
+## 0.7.2 (2027-01-01)
+
+No changes of its own: released with the other packages.
+
 ## 0.7.1 (2026-12-31)
 
 - `useStopEvent` in a decoration holding another editor (a text box's): the editor around it no longer handles an event the inner one leaves its default. A press on text selected in the inner editor gave the focus to the outer one (`@stesura/wordgard-view`).

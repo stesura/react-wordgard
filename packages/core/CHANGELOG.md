@@ -1,4 +1,4 @@
-## Unreleased
+## 0.7.2 (2027-01-01)
 
 - A textblock holding only leaves drawn with `data-zero-width` (a comment's boundaries) keeps its line's height, and a line break followed by them its last line: they no longer count as content for the trailing `<br>`.
 
