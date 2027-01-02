@@ -73,7 +73,7 @@ The API stays as close to react-prosemirror's as Wordgard allows.
 npm install @stesura/react-wordgard wordgard react react-dom
 ```
 
-- `wordgard` 0.8.0 exactly: react-wordgard uses Wordgard's internals, which any release can change.
+- `wordgard` 0.8.0 exactly, or Stesura's build of it (`@stesura/wordgard`): react-wordgard uses Wordgard's internals, which any release can change.
 - `react` and `react-dom` 18 or 19.
 - Only one copy of `wordgard` in your app: `npm ls wordgard` should list one version. With two, the
   editor won't work.

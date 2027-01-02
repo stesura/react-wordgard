@@ -1,5 +1,6 @@
 // Pins wordgard's development dependency and the packages' peers to its latest
-// npm release, exactly (we use its internals), then syncs test/wordgard/ to the
+// npm release, exactly (we use its internals), or Stesura's builds of it
+// (`@stesura/wordgard`, `0.8.0-stesura.7`), then syncs test/wordgard/ to the
 // matching tag.
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
@@ -31,7 +32,7 @@ if (!/^\d+\.\d+\.\d+$/.test(latest)) {
 
 console.log(`Pinning wordgard ${latest}.`);
 // The peers first: npm refuses to install a wordgard a workspace's peer excludes.
-npm("pkg", "set", `peerDependencies.wordgard=${latest}`, "--workspaces");
+npm("pkg", "set", `peerDependencies.wordgard=>=${latest}-stesura.1 <=${latest}`, "--workspaces");
 npm("install", "--save-dev", "--save-exact", `wordgard@${latest}`);
 
 execFileSync(process.execPath, [join(root, "scripts", "sync-wordgard-tests.js")], {

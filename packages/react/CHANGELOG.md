@@ -1,3 +1,7 @@
+## Unreleased
+
+The `wordgard` peer also takes Stesura's build of 0.8.0 (`wordgard@npm:@stesura/wordgard@0.8.0-stesura.<n>`), beside 0.8.0 itself.
+
 ## 0.7.2 (2027-01-01)
 
 No changes of its own: released with the other packages.

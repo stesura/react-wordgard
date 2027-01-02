@@ -27,7 +27,7 @@ editor, each against its ProseMirror counterpart, with the traps.
 npm install @stesura/react-wordgard wordgard react react-dom
 ```
 
-- Peers: `wordgard` `0.8.0` exactly (react-wordgard uses its internals), React 18 or 19.
+- Peers: `wordgard` `0.8.0` exactly, or Stesura's build of it (react-wordgard uses its internals), React 18 or 19.
   The app must have **one copy** of `wordgard`, or Wordgard's `instanceof` checks fail.
 - TypeScript: Wordgard's typings need `skipLibCheck: true`.
 - Name the editor for screen readers with `Wordgard.label("…")` in the config.

@@ -27,7 +27,7 @@ editor, each against its ProseMirror counterpart, with the traps.
 npm install @stesura/vue-wordgard wordgard vue
 ```
 
-- Peers: `wordgard` `0.8.0` exactly (vue-wordgard uses its internals), `vue` `~3.5.45` (and some of
+- Peers: `wordgard` `0.8.0` exactly, or Stesura's build of it (vue-wordgard uses its internals), `vue` `~3.5.45` (and some of
   Vue's). The app must have **one copy** of `wordgard`, or Wordgard's `instanceof` checks fail.
 - TypeScript: Wordgard's typings need `skipLibCheck: true`.
 - Keep Vue's Options API on (the default): the document's components commit inside Wordgard's
