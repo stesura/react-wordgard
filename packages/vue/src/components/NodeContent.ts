@@ -44,11 +44,12 @@ const rootOf = (instance: ComponentInternalInstance, owner: ComponentInternalIns
   return at.parent == owner;
 };
 
-// The content element's children.
+// The content element's children: the slots' keys are scoped by slot, as the compiler numbers each
+// one's `v-if`s from 0.
 export const contentChildren = (content: ContentContextValue, slots: Slots): VNode[] => [
-  ...withoutAnchors(slots.before?.() ?? []),
+  ...withoutAnchors(slots.before?.() ?? [], "before."),
   ...renderChildViews(content.views.value ?? []),
-  ...withoutAnchors(slots.after?.() ?? []),
+  ...withoutAnchors(slots.after?.() ?? [], "after."),
 ];
 
 /**

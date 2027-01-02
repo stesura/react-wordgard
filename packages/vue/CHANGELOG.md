@@ -1,3 +1,7 @@
+## Unreleased
+
+- A `v-if` in both the `before` and the `after` slot of a `NodeContent` (or a `DecorationRoot` with `content`) no longer gives Vue two children of one key: it warned "Duplicate keys found during update", and could take one slot's element for the other's.
+
 ## 0.7.2 (2027-01-01)
 
 No changes of its own: released with the other packages.
