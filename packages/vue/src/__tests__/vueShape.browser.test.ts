@@ -743,6 +743,44 @@ describe("Vue shapes", () => {
     expect(drawn(wg)).toEqual(fresh(wg));
   });
 
+  it("keeps the chrome before and after the content apart, each slot's `v-if`s numbered from 0", async () => {
+    const shown = ref({ lead: true, tail: true });
+    const Sides = defineComponent({
+      props: ["nodeProps"],
+      components: { NodeContent },
+      setup: () => ({ shown }),
+      template: `
+        <NodeContent>
+          <template #before>
+            <span v-if="shown.lead" class="lead">on</span><span v-else class="lead">off</span>
+          </template>
+          <template #after>
+            <span v-if="shown.tail" class="tail">on</span><span v-else class="tail">off</span>
+          </template>
+        </NodeContent>`,
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const wg = create({
+      doc: "<blockquote><p>a</p></blockquote>",
+      config: [basicSchema(), blockquote(), Decoration.Tag.shape(Blockquote, createShape(Sides))],
+    });
+    const show = setter(shown);
+    const side = (name: string) => wg.contentDOM.querySelector(`.${name}`);
+    await show({ lead: false, tail: false });
+    const warned = warn.mock.calls.flat().join("");
+    warn.mockRestore();
+    expect(warned).not.toContain("Duplicate keys");
+
+    await show({ lead: true, tail: false });
+    const [lead, tail] = [side("lead"), side("tail")];
+    await show({ lead: false, tail: true });
+    expect(wg.contentDOM.querySelector("blockquote")?.textContent).toBe("offaon");
+    expect(side("lead")).not.toBe(tail);
+    expect(side("tail")).not.toBe(lead);
+    expect(flushKeeps(wg)).toBe(true);
+    expect(drawn(wg)).toEqual(fresh(wg));
+  });
+
   it("refuses anchors beside a container's content", () => {
     const Two = defineComponent({ template: `<i>1</i><i>2</i>` });
     const Anchored = createShape(
